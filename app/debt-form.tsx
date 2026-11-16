@@ -1,0 +1,630 @@
+/**
+ * Add / edit debt form.
+ * Add mode is blocked until the profile has income and expenses.
+ * Edit mode only changes the fields allowed by the backend (reminder, notes, etc.).
+ */
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
+
+import { DateField, DayOfMonthField } from '../components/date-picker';
+import { useSuccessToast } from '../components/success-toast';
+import {
+  AppScreen,
+  Button,
+  ConfirmDialog,
+  Field,
+  FieldRow,
+  ListCard,
+  Row,
+  SectionTitle,
+  SelectField,
+  T,
+} from '../components/mydebt-ui';
+import { apiGet, apiPost, Debt } from '../constants/api';
+import { colors, formatRM, radius } from '../constants/mydebt';
+import { getUser } from '../constants/session';
+
+type DebtPolicies = {
+  ptptn: { annualRate: number; latePenalty: number };
+  bnplProviders: { name: string; annualRate: number; latePenalty: number }[];
+};
+
+const DEBT_TYPES = ['PTPTN', 'BNPL'];
+const BNPL_PROVIDERS = ['SPayLater', 'Atome', 'GrabPayLater'];
+const STUDY_LEVELS = ['Diploma', 'Bachelor', 'Master', 'PhD'];
+const DURATIONS = ['3', '6', '9', '12', '18', '24', '36', '48', '60'];
+const REMINDER_OPTIONS = ['3 days before', '7 days before', 'Custom'];
+const CUSTOM_REMINDER_OPTIONS = Array.from(
+  { length: 14 },
+  (_, index) => `${index + 1} day${index === 0 ? '' : 's'} before`
+);
+
+function customReminderLabel(days: number) {
+  const value = Math.min(14, Math.max(1, Math.round(days) || 14));
+  return `${value} day${value === 1 ? '' : 's'} before`;
+}
+
+function todayString() {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+// MySQL DATE values arrive as ISO strings; keep the local calendar day.
+function toDateInput(value?: string | null) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value).slice(0, 10);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+function round2(value: number) {
+  return Math.round(value * 100) / 100;
+}
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function parseDateInput(value: string) {
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return null;
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    ? date
+    : null;
+}
+
+function dateWithDay(year: number, month: number, day: number) {
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  return new Date(year, month, Math.min(day, lastDay));
+}
+
+function firstPaymentDate(startDate: string, dueDay: number) {
+  const start = parseDateInput(startDate);
+  if (!start) return null;
+  let due = dateWithDay(start.getFullYear(), start.getMonth(), dueDay);
+  if (due < start) due = dateWithDay(start.getFullYear(), start.getMonth() + 1, dueDay);
+  return due;
+}
+
+function formatLongDate(date: Date) {
+  return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+function ordinalSuffix(n: number) {
+  const v = n % 100;
+  const s = ['th', 'st', 'nd', 'rd'];
+  return v >= 11 && v <= 13 ? 'th' : s[Math.min(v % 10, 3)];
+}
+
+function debtNumbersError(principal: number, monthly: number, months: number, annualRate: number) {
+  const totalPaid = monthly * months;
+  const expectedTotal = principal * (1 + (annualRate / 100) * (months / 12));
+  const expectedMonthly = expectedTotal / months;
+
+  if (totalPaid < principal) {
+    return `The total of your monthly payments (${formatRM(totalPaid, 2)}) is less than the principal (${formatRM(principal, 2)}). Increase the monthly payment or the duration.`;
+  }
+  if (monthly < expectedMonthly * 0.8) {
+    return `Monthly payment looks too low. For ${formatRM(principal, 2)} over ${months} months at ${annualRate}% p.a., it should be around ${formatRM(round2(expectedMonthly), 2)} per month.`;
+  }
+  if (monthly > expectedMonthly * 1.2) {
+    return `Monthly payment looks too high. For ${formatRM(principal, 2)} over ${months} months at ${annualRate}% p.a., it should be around ${formatRM(round2(expectedMonthly), 2)} per month.`;
+  }
+  return null;
+}
+
+export default function DebtForm() {
+  const router = useRouter();
+  const showSuccess = useSuccessToast();
+  const params = useLocalSearchParams();
+  const rawId = params?.id;
+  const debtId = Array.isArray(rawId) ? String(rawId[0]) : rawId ? String(rawId) : null;
+
+  const [name, setName] = useState('');
+  const [type, setType] = useState('BNPL');
+  const [bnplProvider, setBnplProvider] = useState('SPayLater');
+  const [principal, setPrincipal] = useState('');
+  const [monthly, setMonthly] = useState('');
+  const [dueDay, setDueDay] = useState(15);
+  const [duration, setDuration] = useState('12');
+  const [reminderOption, setReminderOption] = useState('3 days before');
+  const [customReminder, setCustomReminder] = useState('14 days before');
+  const [notes, setNotes] = useState('');
+  const [startDate, setStartDate] = useState(todayString());
+  const [institutionName, setInstitutionName] = useState('');
+  const [studyLevel, setStudyLevel] = useState('Bachelor');
+  const [policies, setPolicies] = useState<DebtPolicies | null>(null);
+  const [profileReady, setProfileReady] = useState(!!debtId);
+  const [profilePromptVisible, setProfilePromptVisible] = useState(false);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const user = getUser();
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+
+    apiGet<DebtPolicies>('/api/debt-policies')
+      .then(setPolicies)
+      .catch(() => {});
+
+    if (!debtId) {
+      apiPost<{ profile: { monthlyIncome: string | null; monthlyExpenses: string | null } }>(
+        '/api/profile',
+        { debtorID: user.debtorID }
+      )
+        .then(({ profile }) => {
+          const ready = profile.monthlyIncome !== null && profile.monthlyExpenses !== null;
+          setProfileReady(ready);
+          setProfilePromptVisible(!ready);
+        })
+        .catch(() => {
+          setProfileReady(false);
+          setProfilePromptVisible(true);
+        });
+    }
+
+    if (debtId) {
+      apiGet<{ debt: Debt }>(`/api/debts/${debtId}?debtorID=${user.debtorID}`)
+        .then(({ debt }) => {
+          setName(debt.debtName);
+          setType(debt.debtType);
+          setBnplProvider(debt.bnplProvider ?? 'SPayLater');
+          setPrincipal(String(Number(debt.principalAmount ?? 0)));
+          setMonthly(String(Number(debt.monthlyInstallment ?? 0)));
+          setDueDay(Number(debt.dueDate ?? 15));
+          setDuration(String(debt.installmentDuration ?? 12));
+          const reminderDays = Number(debt.reminderDaysBefore ?? 3);
+          setReminderOption(reminderDays === 3 ? '3 days before' : reminderDays === 7 ? '7 days before' : 'Custom');
+          if (reminderDays !== 3 && reminderDays !== 7) setCustomReminder(customReminderLabel(reminderDays));
+          setNotes(debt.notes ?? '');
+          setStartDate(toDateInput(debt.startDate) || todayString());
+          setInstitutionName(debt.institutionName ?? '');
+          setStudyLevel(debt.studyLevel ?? 'Bachelor');
+        })
+        .catch((e) => setError(e instanceof Error ? e.message : 'Something went wrong.'));
+    }
+  }, [debtId, router]);
+
+  /** Rate comes from the backend policy; the form never lets the user type it. */
+  const autoRate = useMemo(() => {
+    if (!policies) return null;
+    if (type === 'PTPTN') return policies.ptptn.annualRate;
+    return policies.bnplProviders.find((p) => p.name === bnplProvider)?.annualRate ?? null;
+  }, [policies, type, bnplProvider]);
+
+  /** Estimated total/monthly payment for the summary card. */
+  const expectedPayment = useMemo(() => {
+    const principalValue = Number(principal);
+    const months = Number(duration);
+    if (!Number.isFinite(principalValue) || principalValue <= 0 || !Number.isFinite(months) || months < 1 || autoRate === null) {
+      return null;
+    }
+    const total = principalValue * (1 + (autoRate / 100) * (months / 12));
+    return { monthly: total / months, total };
+  }, [principal, duration, autoRate]);
+
+  /** First/final payment preview, including the skipped-month edge case. */
+  const schedule = useMemo(() => {
+    const months = Number(duration);
+    if (!Number.isFinite(months) || months < 1 || dueDay < 1 || dueDay > 31) return null;
+    const first = firstPaymentDate(startDate, dueDay);
+    if (!first) return null;
+    const final = dateWithDay(first.getFullYear(), first.getMonth() + months - 1, dueDay);
+    return { first, final, skippedMonth: first.getMonth() !== parseDateInput(startDate)?.getMonth() };
+  }, [startDate, duration, dueDay]);
+
+  /**
+   * Creates or updates a debt. Add mode re-checks the profile gate; edit mode
+   * only sends the fields the backend allows to change.
+   */
+  const save = async () => {
+    const user = getUser();
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+    if (!debtId && !profileReady) {
+      setProfilePromptVisible(true);
+      return;
+    }
+    if (debtId) {
+      const editReminderDays =
+        reminderOption === '3 days before'
+          ? 3
+          : reminderOption === '7 days before'
+            ? 7
+            : Number(customReminder.split(' ')[0]);
+      if (!Number.isInteger(editReminderDays) || editReminderDays < 1 || editReminderDays > 14) {
+        setError('Custom reminder must be between 1 and 14 days before the due date.');
+        return;
+      }
+      if (type === 'PTPTN' && !institutionName.trim()) {
+        setError('Please enter the institution name for PTPTN.');
+        return;
+      }
+
+      setSaving(true);
+      setError('');
+      try {
+        await apiPost<{ debt: Debt }>(`/api/debts/${debtId}`, {
+          debtorID: user.debtorID,
+          reminderDaysBefore: editReminderDays,
+          notes: notes.trim() || null,
+          ...(type === 'PTPTN'
+            ? { institutionName: institutionName.trim(), studyLevel }
+            : {}),
+        });
+        showSuccess('Debt Successfully Updated');
+        router.back();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Something went wrong.');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    if (!name.trim()) {
+      setError('Please enter a debt name.');
+      return;
+    }
+    const principalNum = Number(principal);
+    const monthlyNum =
+      monthly.trim() === '' && expectedPayment
+        ? round2(expectedPayment.monthly)
+        : Number(monthly);
+    const durationNum = Number(duration);
+    const reminderDays =
+      reminderOption === '3 days before'
+        ? 3
+        : reminderOption === '7 days before'
+          ? 7
+          : Number(customReminder.split(' ')[0]);
+
+    if (!Number.isFinite(principalNum) || principalNum <= 0) {
+      setError('Principal must be greater than 0.');
+      return;
+    }
+    if (!Number.isFinite(monthlyNum) || monthlyNum <= 0) {
+      setError('Monthly payment must be greater than 0.');
+      return;
+    }
+    if (!Number.isInteger(durationNum) || durationNum < 1) {
+      setError('Please choose the duration.');
+      return;
+    }
+    if (!Number.isInteger(reminderDays) || reminderDays < 1 || reminderDays > 14) {
+      setError('Custom reminder must be between 1 and 14 days before the due date.');
+      return;
+    }
+    if (!schedule) {
+      const message = 'Please choose a valid start date, due date and duration.';
+      setError(message);
+      Alert.alert('Check the dates', message);
+      return;
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const parsedStart = parseDateInput(startDate);
+    if (!parsedStart) {
+      setError('Please choose a valid start date.');
+      return;
+    }
+    if (parsedStart > today) {
+      setError('Start date cannot be tomorrow or in the future.');
+      return;
+    }
+    if (schedule.final < today) {
+      setError('This debt would already be fully paid based on its start date and duration. Adjust the start date or duration.');
+      return;
+    }
+    if (autoRate !== null) {
+      const numbersError = debtNumbersError(principalNum, monthlyNum, durationNum, autoRate);
+      if (numbersError) {
+        setError(numbersError);
+        Alert.alert('Check your debt details', numbersError);
+        return;
+      }
+    }
+    if (type === 'PTPTN' && !institutionName.trim()) {
+      setError('Please enter the institution name for PTPTN.');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    try {
+      const body = {
+        debtorID: user.debtorID,
+        debtName: name.trim(),
+        debtType: type,
+        bnplType: type === 'BNPL' ? bnplProvider : null,
+        institutionName: type === 'PTPTN' ? institutionName.trim() : null,
+        studyLevel: type === 'PTPTN' ? studyLevel : null,
+        principalAmount: principalNum,
+        monthlyInstallment: monthlyNum,
+        startDate: startDate || todayString(),
+        dueDate: dueDay,
+        installmentDuration: durationNum,
+        reminderDaysBefore: reminderDays,
+        notes: notes.trim() || null,
+      };
+      await apiPost<{ debt: Debt }>('/api/debts', body);
+      showSuccess('Debt Successfully Added');
+      router.back();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const startDateObject = parseDateInput(startDate);
+  const startDisplay = startDateObject ? formatLongDate(startDateObject) : startDate || '—';
+
+  return (
+    <AppScreen title={debtId ? 'Update debt' : 'Add debt'}>
+      {debtId ? (
+        <>
+          <T style={{ fontSize: 13, color: colors.inkSoft, marginTop: 6, marginBottom: 18, lineHeight: 20 }}>
+            You can update the reminder, notes and PTPTN details. Other details are shown for reference only.
+          </T>
+
+          <SectionTitle first>Debt details</SectionTitle>
+          <ListCard>
+            <Row>
+              <T style={styles.readLabel}>Debt name</T>
+              <T mono style={styles.readValue}>{name}</T>
+            </Row>
+            <Row>
+              <T style={styles.readLabel}>Type</T>
+              <T mono style={styles.readValue}>
+                {type === 'PTPTN' ? 'PTPTN' : `BNPL · ${bnplProvider}`}
+              </T>
+            </Row>
+            <Row>
+              <T style={styles.readLabel}>Principal amount</T>
+              <T mono style={styles.readValue}>{formatRM(Number(principal || 0), 2)}</T>
+            </Row>
+            <Row>
+              <T style={styles.readLabel}>Monthly payment</T>
+              <T mono style={styles.readValue}>{formatRM(Number(monthly || 0), 2)}</T>
+            </Row>
+            <Row>
+              <T style={styles.readLabel}>Interest rate</T>
+              <T mono style={styles.readValue}>{autoRate ?? 0}% p.a.</T>
+            </Row>
+            <Row>
+              <T style={styles.readLabel}>Start date</T>
+              <T mono style={styles.readValue}>{startDisplay}</T>
+            </Row>
+            <Row>
+              <T style={styles.readLabel}>Due date</T>
+              <T mono style={styles.readValue}>
+                {dueDay}
+                {ordinalSuffix(dueDay)} of each month
+              </T>
+            </Row>
+            <Row>
+              <T style={styles.readLabel}>Duration</T>
+              <T mono style={styles.readValue}>{duration} months</T>
+            </Row>
+          </ListCard>
+
+          <SectionTitle>Update details</SectionTitle>
+          <SelectField
+            label="Reminder"
+            options={REMINDER_OPTIONS}
+            value={reminderOption}
+            onChange={setReminderOption}
+          />
+          {reminderOption === 'Custom' && (
+            <>
+              <SelectField
+                label="Custom reminder"
+                options={CUSTOM_REMINDER_OPTIONS}
+                value={customReminder}
+                onChange={setCustomReminder}
+              />
+              <T style={styles.reminderHint}>Maximum 14 days before the due date.</T>
+            </>
+          )}
+
+          <Field
+            label="Notes (optional)"
+            placeholder="Anything worth remembering"
+            value={notes}
+            onChangeText={setNotes}
+          />
+
+          {type === 'PTPTN' && (
+            <>
+              <Field
+                label="Institution name"
+                placeholder="e.g. Universiti Malaya"
+                value={institutionName}
+                onChangeText={setInstitutionName}
+              />
+              <SelectField label="Study level" options={STUDY_LEVELS} value={studyLevel} onChange={setStudyLevel} />
+            </>
+          )}
+
+          {error !== '' && (
+            <T style={{ color: colors.rust, fontSize: 13, lineHeight: 18, marginTop: 6 }}>{error}</T>
+          )}
+
+          <Button label={saving ? 'Saving…' : 'Save Changes'} style={{ marginTop: 8 }} onPress={save} />
+        </>
+      ) : (
+        <>
+      <T style={{ fontSize: 13, color: colors.inkSoft, marginTop: 6, marginBottom: 20, lineHeight: 20 }}>
+        Add a debt to start tracking repayments and see how it affects your DTI.
+      </T>
+
+      <Field
+        label="Debt name"
+        placeholder="e.g. Maybank Credit Card"
+        value={name}
+        onChangeText={setName}
+      />
+      <T style={{ fontSize: 12, color: colors.sage, marginTop: -8, marginBottom: 14 }}>
+        Each debt name must be unique.
+      </T>
+
+      <SelectField label="Debt type" options={DEBT_TYPES} value={type} onChange={setType} />
+      {type === 'BNPL' && (
+        <SelectField label="BNPL provider" options={BNPL_PROVIDERS} value={bnplProvider} onChange={setBnplProvider} />
+      )}
+      {type === 'PTPTN' && (
+        <>
+          <Field
+            label="Institution name"
+            placeholder="e.g. Universiti Malaya"
+            value={institutionName}
+            onChangeText={setInstitutionName}
+          />
+          <SelectField label="Study level" options={STUDY_LEVELS} value={studyLevel} onChange={setStudyLevel} />
+        </>
+      )}
+
+      <T style={{ fontSize: 12, color: colors.forest, marginTop: -4, marginBottom: 16 }}>
+        Rate applied automatically by the system: {autoRate === null ? 'loading…' : `${autoRate}% p.a.`}
+      </T>
+
+      <FieldRow>
+        <Field
+          label="Principal amount"
+          placeholder="RM 0.00"
+          value={principal}
+          onChangeText={setPrincipal}
+          keyboardType="decimal-pad"
+        />
+        <Field
+          label="Monthly payment (optional)"
+          placeholder="RM 0.00"
+          value={monthly}
+          onChangeText={setMonthly}
+          keyboardType="decimal-pad"
+        />
+      </FieldRow>
+
+      {expectedPayment && (
+        <T style={styles.hint}>
+          Principal {formatRM(Number(principal), 2)} + estimated interest{' '}
+          {formatRM(round2(expectedPayment.total - Number(principal)), 2)} ={' '}
+          {formatRM(round2(expectedPayment.total), 2)}. Suggested monthly payment:{' '}
+          {formatRM(round2(expectedPayment.monthly), 2)}. Leave the monthly payment blank to use it.
+        </T>
+      )}
+
+      <FieldRow>
+        <SelectField label="Duration (months)" options={DURATIONS} value={duration} onChange={setDuration} />
+        <SelectField
+          label="Reminder"
+          options={REMINDER_OPTIONS}
+          value={reminderOption}
+          onChange={setReminderOption}
+        />
+      </FieldRow>
+      {reminderOption === 'Custom' && (
+        <>
+          <SelectField
+            label="Custom reminder"
+            options={CUSTOM_REMINDER_OPTIONS}
+            value={customReminder}
+            onChange={setCustomReminder}
+          />
+          <T style={styles.reminderHint}>Maximum 14 days before the due date.</T>
+        </>
+      )}
+
+      <DateField label="Start date" value={startDate} onChange={setStartDate} maxDate={new Date()} />
+      <T style={styles.reminderHint}>
+        Start date can be today or earlier. Instalments already due are deducted from the remaining balance.
+      </T>
+      <DayOfMonthField label="Due date (day of month)" value={dueDay} onChange={setDueDay} />
+
+      {schedule && (
+        <View style={styles.scheduleCard}>
+          <T style={styles.scheduleTitle}>Payment schedule</T>
+          <T style={styles.scheduleText}>
+            First payment: {formatLongDate(schedule.first)} · Final payment: {formatLongDate(schedule.final)}
+          </T>
+          <T style={styles.scheduleNote}>
+            Due on the {dueDay}
+            {ordinalSuffix(dueDay)} of each month. In shorter months it falls on the last day.
+            {schedule.skippedMonth ? ' The first payment moves to next month because that day has already passed.' : ''}
+          </T>
+        </View>
+      )}
+
+      <Field label="Notes (optional)" placeholder="Anything worth remembering" value={notes} onChangeText={setNotes} />
+
+      {error !== '' && <T style={{ color: colors.rust, fontSize: 13, lineHeight: 18, marginTop: 6 }}>{error}</T>}
+
+      <Button label={saving ? 'Saving…' : 'Save'} style={{ marginTop: 8 }} onPress={save} />
+        </>
+      )}
+
+      <ConfirmDialog
+        visible={profilePromptVisible}
+        title="Complete your profile first"
+        message="Add your monthly income and monthly expenses before creating a debt. This lets MyDebt calculate your DTI and affordability."
+        onClose={() => setProfilePromptVisible(false)}
+        horizontal
+        dismissible={false}
+        actions={[
+          {
+            label: 'Cancel',
+            variant: 'ghost',
+            onPress: () => {
+              setProfilePromptVisible(false);
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace('/home');
+              }
+            },
+          },
+          {
+            label: 'Update profile',
+            onPress: () => {
+              setProfilePromptVisible(false);
+              router.replace('/edit-profile?onboarding=1');
+            },
+          },
+        ]}
+      />
+    </AppScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  hint: { fontSize: 12, color: colors.forest, lineHeight: 17, marginTop: -6, marginBottom: 14 },
+  reminderHint: { fontSize: 11, color: colors.sage, lineHeight: 16, marginTop: -6, marginBottom: 14 },
+  readLabel: { flex: 1, fontSize: 13, color: colors.inkSoft },
+  readValue: { fontSize: 13, fontWeight: '600', color: colors.ink },
+  scheduleCard: {
+    backgroundColor: colors.forestPale,
+    borderRadius: radius.base,
+    padding: 12,
+    marginBottom: 16,
+  },
+  scheduleTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.forest,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  scheduleText: { fontSize: 12, color: colors.ink, fontWeight: '600', lineHeight: 18 },
+  scheduleNote: { fontSize: 11, color: colors.sage, lineHeight: 16, marginTop: 4 },
+});

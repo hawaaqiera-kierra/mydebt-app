@@ -1,0 +1,178 @@
+/**
+ * Update profile / complete profile.
+ * `?onboarding=1` requires monthly income and expenses before continuing.
+ */
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { AppScreen, Button, Card, Field, SectionTitle, T } from '../components/mydebt-ui';
+import { useSuccessToast } from '../components/success-toast';
+import { apiPost } from '../constants/api';
+import { colors } from '../constants/mydebt';
+import { clearUser, getUser, setUser } from '../constants/session';
+
+type ProfileData = {
+  debtorID: number;
+  debtorName: string;
+  debtorEmail: string;
+  monthlyIncome: string | null;
+  monthlyExpenses: string | null;
+  currency: string;
+};
+
+export default function EditProfile() {
+  const router = useRouter();
+  const showSuccess = useSuccessToast();
+  const params = useLocalSearchParams();
+  const onboarding = params?.onboarding === '1';
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [income, setIncome] = useState('');
+  const [expenses, setExpenses] = useState('');
+  const [financeError, setFinanceError] = useState('');
+  const [savingFinances, setSavingFinances] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const user = getUser();
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+    apiPost<{ profile: ProfileData }>('/api/profile', { debtorID: user.debtorID })
+      .then(({ profile }) => {
+        setName(profile.debtorName);
+        setEmail(profile.debtorEmail);
+        setIncome(profile.monthlyIncome !== null ? String(Number(profile.monthlyIncome)) : '');
+        setExpenses(profile.monthlyExpenses !== null ? String(Number(profile.monthlyExpenses)) : '');
+        setReady(true);
+      })
+      .catch((e) => setFinanceError(e instanceof Error ? e.message : 'Something went wrong.'));
+  }, [router]);
+
+  const saveFinances = async () => {
+    const user = getUser();
+    if (!user) return;
+    const cleanIncome = income.replace(/,/g, '').trim();
+    const cleanExpenses = expenses.replace(/,/g, '').trim();
+
+    if (onboarding && cleanIncome === '') {
+      setFinanceError('Please enter your monthly income to continue.');
+      return;
+    }
+    if (onboarding && cleanExpenses === '') {
+      setFinanceError('Please enter your monthly expenses to continue.');
+      return;
+    }
+    if (cleanIncome !== '' && (isNaN(Number(cleanIncome)) || Number(cleanIncome) < 0)) {
+      setFinanceError('Monthly income must be a valid number.');
+      return;
+    }
+    if (cleanExpenses !== '' && (isNaN(Number(cleanExpenses)) || Number(cleanExpenses) < 0)) {
+      setFinanceError('Monthly expenses must be a valid number.');
+      return;
+    }
+
+    setFinanceError('');
+    setSavingFinances(true);
+    try {
+      const { profile } = await apiPost<{ profile: ProfileData }>('/api/profile/update', {
+        debtorID: user.debtorID,
+        monthlyIncome: cleanIncome,
+        monthlyExpenses: cleanExpenses,
+      });
+      setUser({
+        ...user,
+        monthlyIncome: profile.monthlyIncome,
+        monthlyExpenses: profile.monthlyExpenses,
+        currency: profile.currency,
+      });
+      showSuccess('Profile Successfully Updated');
+      if (onboarding) router.replace('/home');
+    } catch (e) {
+      setFinanceError(e instanceof Error ? e.message : 'Something went wrong.');
+    } finally {
+      setSavingFinances(false);
+    }
+  };
+
+  return (
+    <AppScreen title={onboarding ? 'Complete your profile' : 'Update profile'}>
+      {onboarding && (
+        <View style={styles.stepCard}>
+          <T mono style={styles.stepLabel}>
+            STEP 1 OF 2
+          </T>
+          <T style={styles.stepTitle}>Tell us about your monthly money</T>
+          <T style={styles.stepText}>
+            Your income and expenses let MyDebt calculate your debt-to-income ratio and tell you whether a new debt
+            is affordable. You only need to do this once.
+          </T>
+        </View>
+      )}
+
+      <Card style={{ marginTop: onboarding ? 0 : 8, marginBottom: 6 }}>
+        <T style={styles.readLabel}>Full name</T>
+        <T style={styles.readValue}>{name || '…'}</T>
+        <View style={{ height: 14 }} />
+        <T style={styles.readLabel}>Email address</T>
+        <T style={styles.readValue}>{email || '…'}</T>
+      </Card>
+
+      <SectionTitle first={!onboarding}>Monthly finances</SectionTitle>
+      <Field
+        label="Monthly income (RM)"
+        placeholder="5600"
+        value={income}
+        onChangeText={setIncome}
+        keyboardType="decimal-pad"
+      />
+      <Field
+        label="Monthly expenses (RM)"
+        placeholder="3000"
+        value={expenses}
+        onChangeText={setExpenses}
+        keyboardType="decimal-pad"
+      />
+
+      {financeError !== '' && <T style={styles.error}>{financeError}</T>}
+
+      <Button
+        label={savingFinances ? 'Saving…' : onboarding ? 'Continue' : 'Save Changes'}
+        style={{ marginTop: 8 }}
+        onPress={saveFinances}
+        disabled={savingFinances || !ready}
+      />
+
+      {onboarding && (
+        <Button
+          label="Log out"
+          variant="ghost"
+          style={{ marginTop: 6 }}
+          onPress={() => {
+            clearUser();
+            router.replace('/login');
+          }}
+        />
+      )}
+    </AppScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  stepCard: {
+    backgroundColor: colors.forestPale,
+    borderRadius: 24,
+    padding: 16,
+    marginTop: 8,
+    marginBottom: 18,
+  },
+  stepLabel: { fontSize: 10, fontWeight: '700', color: colors.forest, letterSpacing: 0.8, marginBottom: 6 },
+  stepTitle: { fontSize: 15, fontWeight: '700', color: colors.forest, marginBottom: 6 },
+  stepText: { fontSize: 13, color: colors.inkSoft, lineHeight: 19 },
+  readLabel: { fontSize: 11, color: colors.sage, marginBottom: 3 },
+  readValue: { fontSize: 14, fontWeight: '600', color: colors.ink },
+  error: { color: colors.rust, fontSize: 13, lineHeight: 18, marginBottom: 14 },
+});

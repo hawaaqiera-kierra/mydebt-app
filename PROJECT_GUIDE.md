@@ -1,0 +1,181 @@
+# MyDebt — Developer Guide
+
+A quick map of the code so you can find things without searching the whole project.
+
+## 1. Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `app/` | Expo Router screens. Each file is a route. |
+| `app/(tabs)/` | Screens inside the floating bottom tab bar: Home, Debts, Affordability, Reports, Profile. |
+| `app/_layout.tsx` | Root layout: fonts, toast provider, notification taps, old-reminder cleanup. |
+| `components/mydebt-ui.tsx` | Shared UI kit: `AppScreen`, `AppBar`, `Card`, `Button`, `ConfirmDialog`, `Field`, etc. |
+| `components/date-picker.tsx` | Custom date picker and day-of-month picker. |
+| `components/success-toast.tsx` | Global success toast. |
+| `constants/api.ts` | Backend URL, request helpers, shared API types. |
+| `constants/mydebt.ts` | Colours, fonts, corner radius, DTI bands, money formatting. |
+| `constants/notifications.ts` | All local notification scheduling and reminder copy. |
+| `constants/session.ts` | In-memory logged-in user session. |
+| `../mydebt-api/server.js` | Express + MySQL backend (routes and calculations). |
+
+## 2. How to run
+
+Backend:
+
+```bash
+cd C:\Users\User\mydebt-api
+npm start
+```
+
+Frontend:
+
+```bash
+cd C:\Users\User\MyDebt
+npx expo start -c
+```
+
+When testing on a phone, `API_URL` in `constants/api.ts` must be your PC's LAN IPv4
+address (from `ipconfig`) and the phone must be on the same Wi-Fi.
+
+## 3. Core business rules
+
+- **DTI** = `total monthly debt payments / gross monthly income × 100`.
+- **DTI bands**: `<= 35%` Healthy, `36–49%` Caution, `>= 50%` High Risk.
+- **Payments logged this month do not reduce DTI.** They only affect budget helpers
+  (`incomeAfterExpenses`, `afterDebtPayments`).
+- **Affordability** is DTI-only. The verdict does not depend on leftover cash.
+- A user **cannot create a debt** until monthly income and expenses are saved.
+  The backend returns `PROFILE_INCOMPLETE`; the UI also gates Add Debt.
+- **Debt names are unique per user.**
+- Only **one payment per debt per calendar month** is allowed.
+- **Paid-off debts** cannot be updated or cancelled and show their paid-off date.
+- Debts can only be cancelled within **3 days of the start date**.
+- Update Debt only edits reminder, notes, institution name and study level.
+- Payments attached to `status = 'deleted'` debts are excluded from reports,
+  calendar totals and current-month calculations.
+
+### Database inheritance
+
+`debts` stores only the shared debt columns. The type-specific fields live in:
+
+- `debt_ptptn` — `institutionName`, `studyLevel`, `penalty`
+- `debt_bnpl` — `bnplType`, `lateCharge`, `penalty`
+
+`lateCharge` is a numeric policy value and `penalty` is a human-readable
+consequence written by the backend from `DEBT_POLICIES`. Examples:
+SPayLater → `lateCharge = 10.00`, penalty “Account will be frozen”;
+PTPTN → penalty “CCRIS record will be affected”.
+The backend uses the stored `lateCharge` for flat-fee providers; GrabPayLater
+uses its percentage rates.
+
+`debtType` and `bnplProvider` are **not columns in `debts`**. The API reads them
+from the `debt_details` view, which joins the two subtype tables. Each subtype
+table has a unique `debtID`, so a debt can have at most one subtype row.
+
+Unused settings `notify_weekly` and `biometric_lock` were removed.
+
+All primary keys are `AUTO_INCREMENT`:
+`debtor.debtorID`, `debts.debtID`, `payments.paymentID`, `debt_ptptn.id`,
+`debt_bnpl.id`. New rows get the next ID; updates keep the existing ID.
+
+## 4. Main screens
+
+| Screen | File | Notes |
+| --- | --- | --- |
+| Home | `app/(tabs)/home.tsx` | Dashboard, DTI card, next payments, quick actions, reminder sync. |
+| My Debts | `app/(tabs)/debts.tsx` | Active first, paid below; Add Debt profile gate. |
+| Affordability | `app/(tabs)/calculator.tsx` | Compact debt-type chips, DTI result, suggested timing. |
+| Reports | `app/(tabs)/reports.tsx` | Snapshot, Cleared stat, interactive payment graph. No DTI. |
+| Profile | `app/(tabs)/settings.tsx` | Static profile header, stats, account/notifications/privacy. |
+| Debt detail | `app/debt-view.tsx` | Balance, next due, estimated payoff, actions. |
+| Add/Edit Debt | `app/debt-form.tsx` | Add gate, policy rate, payment schedule preview. |
+| Payment tracker | `app/payment-tracker.tsx` | On-time/late confirmation and payment logging. |
+| Calendar | `app/calendar.tsx` | Due days, paid/overdue markers. |
+| Reminders | `app/reminders.tsx` | Upcoming, due and overdue reminders. |
+| DTI detail | `app/decision.tsx` | Gauge, band guide, tips. |
+| Reset password | `app/forgot.tsx` | One-way: email → code → new password → done. |
+| Login | `app/login.tsx` | Routes incomplete profiles to onboarding. |
+
+## 5. Backend endpoints
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | Health check. |
+| POST | `/api/register`, `/api/register/verify`, `/api/register/resend` | Registration + email code. |
+| POST | `/api/login` | Log in. |
+| POST | `/api/forgot-password`, `/api/reset-password/verify`, `/api/reset-password` | Password reset. |
+| POST | `/api/profile`, `/api/profile/update`, `/api/profile/password` | Profile read/update/password. |
+| POST | `/api/settings`, `/api/settings/update` | Notification preferences and other settings. |
+| GET | `/api/debt-policies` | Backend-owned rates and late-fee policies. |
+| POST/GET | `/api/debts` | Create/list debts. |
+| GET/PUT/DELETE | `/api/debts/:id` | Read/update/cancel a debt. |
+| POST/GET | `/api/debts/:id/payments` | Log/list payments. |
+| POST | `/api/affordability` | Affordability estimate. |
+| GET | `/api/dti` | Current DTI + band. |
+| GET | `/api/priority` | Avalanche/snowball order. |
+| GET | `/api/reminders` | Upcoming/due/overdue reminders. |
+| GET | `/api/calendar` | Month calendar events. |
+| GET | `/api/report` | Report totals and payment history. |
+| GET | `/api/calculator` | Affordability calculator preview. |
+
+## 6. Notifications and reminders
+
+All debt reminders use the title **`MyDebt Payment Reminder`**.
+
+The in-app Reminders page:
+
+- shows only **this month's upcoming due dates and overdue repayments**;
+- removes a debt immediately after a payment is logged this month;
+- excludes paid, deleted and not-yet-started debts;
+- never shows overdue entries from previous months.
+
+The red dot on the Home bell is driven by `constants/reminder-seen.ts`.
+Each reminder is identified by `debtID + next_due`; opening the Reminders page
+marks the current keys as seen in `AsyncStorage`, so the dot disappears until a
+new reminder key appears.
+
+Flow:
+
+1. `app/(tabs)/home.tsx` calls `syncDebtReminders(debts, enabled, payments)`.
+2. `constants/notifications.ts` schedules, for the next 6 months:
+   - a reminder `reminderDaysBefore` before the due date,
+   - a due-today reminder,
+   - overdue follow-ups 1 and 3 days after the due date.
+3. Months with a logged payment are skipped.
+4. The soonest 60 notifications are kept (iOS limit is 64).
+5. Logging a payment calls `cancelDebtMonthReminders(debtID, dueMonth)`.
+6. `REMINDER_SCHEDULE_VERSION` marks the current schedule. On app start,
+   `clearOldDebtReminders()` removes schedules from older versions.
+7. Notification taps open `/payment-tracker` (or the relevant auth screen for codes).
+
+## 7. Design system
+
+- All rectangular surfaces (cards, buttons, text boxes, dialogs, tab bar) use
+  `radius.base = 24` from `constants/mydebt.ts`.
+- Pills, toggles, avatars and circular icons keep their circular radius.
+- Money uses `formatRM()` and displays **two decimal places** by default.
+- Use `T` from `mydebt-ui.tsx` for text (`serif` for headings, `mono` for numbers).
+- Use `Card`, `ListCard`, `Row`, `Button`, `Field`, `ConfirmDialog` instead of
+  recreating styles on each screen.
+- `AppScreen` provides the glass header and keyboard-aware scrolling.
+- All confirmations should use `ConfirmDialog` (horizontal actions when appropriate).
+
+## 8. Common changes
+
+| Task | Where |
+| --- | --- |
+| Change API address | `constants/api.ts` → `API_URL` |
+| Change colours/fonts/radius | `constants/mydebt.ts` |
+| Change DTI bands | `constants/mydebt.ts` and backend `/api/dti` |
+| Change late fees/rates | `mydebt-api/server.js` → `DEBT_POLICIES` |
+| Change reminder wording | `constants/notifications.ts` |
+| Change tab bar | `app/(tabs)/_layout.tsx` |
+| Change shared card/button/input | `components/mydebt-ui.tsx` |
+
+## 9. Checks before finishing
+
+```bash
+npx tsc --noEmit
+npx eslint app components constants
+npx expo export --platform web --output-dir <temp-folder>
+```
