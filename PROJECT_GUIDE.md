@@ -34,8 +34,22 @@ cd C:\Users\User\MyDebt
 npx expo start -c
 ```
 
-When testing on a phone, `API_URL` in `constants/api.ts` must be your PC's LAN IPv4
-address (from `ipconfig`) and the phone must be on the same Wi-Fi.
+### Local vs hosted configuration
+
+These are intentionally separate:
+
+| Environment | API URL source |
+| --- | --- |
+| Local Expo Go | `.env.local` (git-ignored) |
+| GitHub / EAS APK | `eas.json` `preview.env.EXPO_PUBLIC_API_URL` |
+| Local fallback | LAN IP in `constants/api.ts` |
+
+`.env.local` is never committed or uploaded to EAS. The hosted APK therefore
+cannot accidentally use the local PC address, and Expo Go keeps using the local
+backend. If your PC's Wi-Fi IP changes, update `.env.local` and restart Expo
+with `npx expo start -c`.
+
+When testing on a phone, the phone and PC must be on the same Wi-Fi.
 
 ## 3. Core business rules
 
