@@ -90,6 +90,16 @@ async function ensurePermission() {
       lightColor: '#1B4332',
       sound: 'default',
     });
+
+    // Android 12+ may deliver reminders late without exact-alarm access.
+    try {
+      const exact = await Notifications.getExactAlarmPermissionsAsync();
+      if (!exact.granted && exact.canAskAgain) {
+        await Notifications.requestExactAlarmPermissionsAsync();
+      }
+    } catch {
+      // Older Android versions do not expose this permission.
+    }
   }
 
   const current = await Notifications.getPermissionsAsync();
