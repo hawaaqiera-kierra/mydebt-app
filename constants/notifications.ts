@@ -162,7 +162,7 @@ export async function sendCodeNotification(
   const label = kind === 'reset' ? 'password reset' : 'verification';
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: `MyDebt ${label} email`,
+      title: `MyDebt ${label} code`,
       body: `Your 4-digit ${label} code is ${code}. It expires in ${expiresMinutes} minutes.`,
       data: { url: kind === 'reset' ? '/forgot' : '/login' },
       sound: 'default',

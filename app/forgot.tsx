@@ -36,15 +36,20 @@ export default function Forgot() {
     setNotice("");
     setLoading(true);
     try {
-      const res = await apiPost<{ ok: boolean; devCode?: string }>(
-        "/api/forgot-password",
-        { debtorEmail: email },
-      );
-      if (res.devCode) {
+      const res = await apiPost<{
+        ok: boolean;
+        delivery?: "email" | "device";
+        devCode?: string;
+      }>("/api/forgot-password", { debtorEmail: email });
+      if (res.delivery === "email") {
+        setNotice(
+          `If an account exists for ${email}, we sent a 4-digit reset code. Check your inbox and spam folder. It expires in 30 minutes.`,
+        );
+      } else if (res.devCode) {
         const sent = await sendCodeNotification(res.devCode, "reset", 30);
         setNotice(
           sent
-            ? "We sent a 4-digit reset code to your email. It expires in 30 minutes."
+            ? "A 4-digit reset code was sent to this device. It expires in 30 minutes."
             : `Your 4-digit reset code is ${res.devCode}. It expires in 30 minutes.`,
         );
       } else {

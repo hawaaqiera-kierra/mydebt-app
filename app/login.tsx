@@ -72,17 +72,25 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      const res = await apiPost<{ ok: boolean; devCode?: string }>('/api/register', {
+      const res = await apiPost<{
+        ok: boolean;
+        delivery?: 'email' | 'device';
+        devCode?: string;
+      }>('/api/register', {
         debtorName: name,
         debtorEmail: email,
         debtorPassword: password,
       });
-      if (res.devCode) {
+      if (res.delivery === 'email') {
+        setNotice(
+          `We sent a 4-digit verification code to ${email}. Check your inbox and spam folder. It expires in 10 minutes.`
+        );
+      } else if (res.devCode) {
         const message = `Your 4-digit verification code is ${res.devCode}. It expires in 10 minutes.`;
         const sent = await sendCodeNotification(res.devCode, 'verification', 10);
         setNotice(
           sent
-            ? 'We sent a 4-digit verification code to your email. It expires in 10 minutes.'
+            ? 'A 4-digit verification code was sent to this device. It expires in 10 minutes.'
             : message
         );
       }

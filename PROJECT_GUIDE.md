@@ -38,16 +38,32 @@ npx expo start -c
 
 These are intentionally separate:
 
-| Environment | API URL source |
-| --- | --- |
-| Local Expo Go | `.env.local` (git-ignored) |
-| GitHub / EAS APK | `eas.json` `preview.env.EXPO_PUBLIC_API_URL` |
-| Local fallback | LAN IP in `constants/api.ts` |
+| Environment | API URL source | Verification code |
+| --- | --- | --- |
+| Local Expo Go | `.env.local` (git-ignored) | Device notification / on-screen |
+| GitHub / EAS APK | `eas.json` `preview.env.EXPO_PUBLIC_API_URL` | Real email via Brevo |
 
 `.env.local` is never committed or uploaded to EAS. The hosted APK therefore
 cannot accidentally use the local PC address, and Expo Go keeps using the local
 backend. If your PC's Wi-Fi IP changes, update `.env.local` and restart Expo
 with `npx expo start -c`.
+
+Backend email mode:
+
+```env
+EMAIL_MODE=local   # local: device code, no email
+EMAIL_MODE=email   # hosted: send through Brevo, never return the code
+```
+
+Hosted Render also needs:
+
+```env
+EMAIL_NAME=MyDebt
+EMAIL_FROM=your-verified-sender@email.com
+BREVO_API_KEY=...
+```
+
+Never commit the Brevo API key. Set it in the Render dashboard.
 
 When testing on a phone, the phone and PC must be on the same Wi-Fi.
 
