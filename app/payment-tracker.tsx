@@ -260,7 +260,7 @@ export default function PaymentTracker() {
                     <View style={styles.nameRow}>
                       <T style={styles.name}>{debt.debtName}</T>
                       <Pill tone={alreadyPaid ? 'forest' : days < 0 ? 'rust' : 'amber'}>
-                        {alreadyPaid ? 'Paid' : 'Unpaid'}
+                        {alreadyPaid ? 'Completed' : days < 0 ? 'Overdue' : 'Pending'}
                       </Pill>
                     </View>
                     <View style={styles.metaRow}>
@@ -300,7 +300,7 @@ export default function PaymentTracker() {
                 )}
 
                 {alreadyPaid ? (
-                  <T style={styles.paidNote}>Paid this month. Available again next month.</T>
+                  <T style={styles.paidNote}>Completed this month. Available again next month.</T>
                 ) : canLog ? (
                   <Button
                     label={saving ? 'Logging…' : 'Log payment'}

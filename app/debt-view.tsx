@@ -397,7 +397,7 @@ export default function DebtView() {
                 const status = payment.paymentStatus === 'completed' ? 'completed' : payment.paymentStatus;
                 const icon = status === 'completed' ? 'checkmark' : status === 'overdue' ? 'alert-circle' : 'time';
                 const tone = status === 'completed' ? 'forest' : status === 'overdue' ? 'rust' : 'amber';
-                const label = status === 'completed' ? 'Paid' : status === 'overdue' ? 'Overdue' : 'Pending';
+                const label = status === 'completed' ? 'Completed' : status === 'overdue' ? 'Overdue' : 'Pending';
                 const dateLabel =
                   status === 'completed'
                     ? formatDate(payment.paymentDate)

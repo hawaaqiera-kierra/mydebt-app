@@ -226,12 +226,12 @@ export default function CalendarScreen() {
           <T serif style={styles.summaryValue}>
             {formatRM(Number(data?.totalDue ?? 0))}
           </T>
-          <T style={styles.summaryMeta}>{unpaidCount} unpaid</T>
+          <T style={styles.summaryMeta}>{unpaidCount} pending/overdue</T>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Eyebrow>Paid</Eyebrow>
+          <Eyebrow>Completed</Eyebrow>
           <T mono style={styles.paidValue}>{formatRM(Number(data?.paidTotal ?? 0))}</T>
-          <T style={styles.summaryMeta}>{paidCount} paid</T>
+          <T style={styles.summaryMeta}>{paidCount} completed</T>
         </View>
       </Card>
 
@@ -263,12 +263,13 @@ export default function CalendarScreen() {
             <View style={{ flex: 1 }}>
               <T style={styles.eventName}>{event.debtName}</T>
               <T style={styles.eventMeta}>
-                {shortDate(event.date)} · {event.paid ? 'Paid' : event.overdue ? 'Overdue' : 'Due'} ·{' '}
+                {shortDate(event.date)} ·{' '}
+                {event.paid ? 'Completed' : event.overdue ? 'Overdue' : 'Pending'} ·{' '}
                 {formatRM(event.amount)}
               </T>
             </View>
             <Pill tone={event.paid ? 'forest' : event.overdue ? 'rust' : 'amber'}>
-              {event.paid ? 'Paid' : event.overdue ? 'Overdue' : 'Due'}
+              {event.paid ? 'Completed' : event.overdue ? 'Overdue' : 'Pending'}
             </Pill>
           </Row>
         ))}
