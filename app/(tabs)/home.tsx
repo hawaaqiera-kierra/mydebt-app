@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ConfirmDialog, DebtIcon, DebtTypePill, Stamp, T, useLightStatusBar } from '../../components/mydebt-ui';
+import { ConfirmDialog, DebtIcon, DebtTypePill, Pill, Stamp, T, useLightStatusBar } from '../../components/mydebt-ui';
 import { apiGet, CalendarResult, DtiResult, Debt, PriorityResult, RemindersResult, ReportResult, User } from '../../constants/api';
 import { colors, dtiLevelFromValue, formatRM, radius } from '../../constants/mydebt';
 import { syncDebtReminders, monthKey } from '../../constants/notifications';
@@ -133,7 +133,14 @@ export default function Dashboard() {
   }, [load]);
 
   const active = debts.filter((d) => d.status === 'active');
-  const unpaidThisMonth = active.filter((d) => !paidThisMonth.has(d.debtID));
+  // Prefer the backend's scheduled payment status. Fall back to the calendar
+  // for older API responses that do not return currentPaymentStatus yet.
+  const hasScheduledStatus = active.some((d) => d.currentPaymentStatus !== undefined);
+  const unpaidThisMonth = hasScheduledStatus
+    ? active.filter(
+        (d) => d.currentPaymentStatus === 'pending' || d.currentPaymentStatus === 'overdue'
+      )
+    : active.filter((d) => !paidThisMonth.has(d.debtID));
   const totalRemaining = active.reduce((s, d) => s + Number(d.remainingAmount || 0), 0);
   const monthlyDebt = unpaidThisMonth.reduce((s, d) => s + Number(d.monthlyInstallment || 0), 0);
   const monthlyIncome = user?.monthlyIncome === null || user?.monthlyIncome === undefined ? null : Number(user.monthlyIncome);
@@ -319,6 +326,16 @@ export default function Dashboard() {
                           <View style={styles.rowMeta}>
                             <DebtTypePill debtType={debt.debtType} />
                             <T style={styles.rowDue}>Due day {debt.dueDate}</T>
+                            {debt.currentPaymentStatus === 'pending' && (
+                              <Pill tone="amber" style={styles.statusPill}>
+                                Pending
+                              </Pill>
+                            )}
+                            {debt.currentPaymentStatus === 'overdue' && (
+                              <Pill tone="rust" style={styles.statusPill}>
+                                Overdue
+                              </Pill>
+                            )}
                           </View>
                         </View>
                         <T style={styles.rowAmount}>
@@ -628,8 +645,9 @@ const styles = StyleSheet.create({
   upcomingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
   rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.paperDim },
   rowName: { fontSize: 13, fontWeight: '700', color: colors.ink },
-  rowMeta: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 4 },
+  rowMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7, marginTop: 4 },
   rowDue: { fontSize: 10, color: colors.sage },
+  statusPill: { paddingHorizontal: 7, paddingVertical: 2 },
   rowAmount: { fontSize: 13, fontWeight: '700', color: colors.ink },
   emptyText: { fontSize: 12, color: colors.sage, lineHeight: 17, paddingVertical: 16 },
   priorityCard: {

@@ -118,6 +118,7 @@ export type Debt = {
     label: string;
   };
   created_at?: string; // used for sorting and report projections
+  currentPaymentStatus?: 'completed' | 'pending' | 'overdue' | null;
   latePreview?: LatePreview;
 };
 
