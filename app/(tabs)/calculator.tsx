@@ -266,106 +266,136 @@ export default function Calculator() {
         </View>
       </View>
 
-      <SectionTitle>New debt details</SectionTitle>
+      <SectionTitle>Plan a new debt</SectionTitle>
 
-      <T style={styles.inputLabel}>Debt type</T>
-      <View style={styles.chipWrap}>
-        <Pressable
-          onPress={() => setDebtType('PTPTN')}
-          accessibilityRole="button"
-          accessibilityState={{ selected: debtType === 'PTPTN' }}
-          style={[styles.chip, styles.typeChip, debtType === 'PTPTN' && styles.chipActive]}>
-          <Ionicons
-            name="school-outline"
-            size={14}
-            color={debtType === 'PTPTN' ? colors.white : colors.forest}
-          />
-          <T style={[styles.chipText, debtType === 'PTPTN' && styles.chipTextActive]}>PTPTN</T>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setDebtType('BNPL')}
-          accessibilityRole="button"
-          accessibilityState={{ selected: debtType === 'BNPL' }}
-          style={[styles.chip, styles.typeChip, debtType === 'BNPL' && styles.chipActive]}>
-          <Ionicons
-            name="bag-handle-outline"
-            size={14}
-            color={debtType === 'BNPL' ? colors.white : colors.forest}
-          />
-          <T style={[styles.chipText, debtType === 'BNPL' && styles.chipTextActive]}>BNPL</T>
-        </Pressable>
-      </View>
-
-      {debtType === 'BNPL' && (
-        <View style={{ marginTop: 16 }}>
-          <T style={styles.inputLabel}>BNPL provider</T>
-          <View style={styles.chipWrap}>
-            {BNPL_PROVIDERS.map((provider) => {
-              const active = bnplProvider === provider;
-              return (
-                <Pressable
-                  key={provider}
-                  onPress={() => setBnplProvider(provider)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  style={[styles.chip, active && styles.chipActive]}>
-                  <T style={[styles.chipText, active && styles.chipTextActive]}>{provider}</T>
-                </Pressable>
-              );
-            })}
+      <Card style={styles.formCard}>
+        <View style={styles.stepHeader}>
+          <View style={styles.stepBadge}>
+            <T style={styles.stepNumber}>1</T>
+          </View>
+          <View style={{ flex: 1 }}>
+            <T style={styles.stepTitle}>Choose the debt type</T>
+            <T style={styles.stepHint}>This controls the rate and available durations.</T>
           </View>
         </View>
-      )}
 
-      {debtType === 'PTPTN' && (
-        <View style={{ marginTop: 16 }}>
-          <DateField
-            label="Study end date"
-            value={studyEndDate}
-            onChange={setStudyEndDate}
-            minDate={new Date()}
-          />
-          <T style={styles.timingText}>
-            Choose today or a future date. MyDebt will check the 12-month ujrah waiver window and suggest timing from this date.
+        <View style={styles.chipWrap}>
+          <Pressable
+            onPress={() => setDebtType('PTPTN')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: debtType === 'PTPTN' }}
+            style={[styles.chip, styles.typeChip, debtType === 'PTPTN' && styles.chipActive]}>
+            <Ionicons
+              name="school-outline"
+              size={14}
+              color={debtType === 'PTPTN' ? colors.white : colors.forest}
+            />
+            <T style={[styles.chipText, debtType === 'PTPTN' && styles.chipTextActive]}>PTPTN</T>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setDebtType('BNPL')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: debtType === 'BNPL' }}
+            style={[styles.chip, styles.typeChip, debtType === 'BNPL' && styles.chipActive]}>
+            <Ionicons
+              name="bag-handle-outline"
+              size={14}
+              color={debtType === 'BNPL' ? colors.white : colors.forest}
+            />
+            <T style={[styles.chipText, debtType === 'BNPL' && styles.chipTextActive]}>BNPL</T>
+          </Pressable>
+        </View>
+
+        {debtType === 'BNPL' && (
+          <View style={{ marginTop: 16 }}>
+            <T style={styles.inputLabel}>BNPL provider</T>
+            <View style={styles.chipWrap}>
+              {BNPL_PROVIDERS.map((provider) => {
+                const active = bnplProvider === provider;
+                return (
+                  <Pressable
+                    key={provider}
+                    onPress={() => setBnplProvider(provider)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.chip, active && styles.chipActive]}>
+                    <T style={[styles.chipText, active && styles.chipTextActive]}>{provider}</T>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        <View style={styles.stepDivider} />
+
+        <View style={styles.stepHeader}>
+          <View style={styles.stepBadge}>
+            <T style={styles.stepNumber}>2</T>
+          </View>
+          <View style={{ flex: 1 }}>
+            <T style={styles.stepTitle}>Enter the loan details</T>
+            <T style={styles.stepHint}>The system applies the provider's rate automatically.</T>
+          </View>
+        </View>
+
+        <Field
+          label="Principal amount (RM)"
+          placeholder="3,000"
+          value={principal}
+          onChangeText={setPrincipal}
+          keyboardType="decimal-pad"
+        />
+        <T style={styles.fieldHelp}>Enter the full amount before interest.</T>
+
+        <SelectField
+          label={debtType === 'PTPTN' ? 'Installment duration (months / years)' : 'Installment duration (months)'}
+          options={durationLabels}
+          value={debtType === 'PTPTN'
+            ? `${Number(duration)} months (${Number(duration) / 12} ${Number(duration) / 12 === 1 ? 'year' : 'years'})`
+            : `${Number(duration)} ${Number(duration) === 1 ? 'month' : 'months'}`}
+          onChange={(label) => {
+            const months = Number(label.split(' ')[0]);
+            if (Number.isInteger(months)) setDuration(String(months));
+          }}
+        />
+        <T style={styles.fieldHelp}>
+          A longer tenure lowers the monthly payment but increases the total interest.
+        </T>
+
+        {debtType === 'PTPTN' && (
+          <View style={styles.studyBox}>
+            <DateField
+              label="Study end date"
+              value={studyEndDate}
+              onChange={setStudyEndDate}
+              minDate={new Date()}
+            />
+            <T style={styles.studyHint}>
+              Choose today or a future date. MyDebt checks the 12-month ujrah waiver
+              window and suggests better timing from this date.
+            </T>
+          </View>
+        )}
+
+        <View style={styles.rateNote}>
+          <View style={styles.rateIcon}>
+            <Ionicons name="lock-closed-outline" size={13} color={colors.forest} />
+          </View>
+          <T style={styles.rateHint}>
+            Rate set by the system: {autoRate === null ? 'loading…' : `${autoRate}% p.a.`}
           </T>
         </View>
-      )}
+        {freeOptionLabel !== '' && (
+          <View style={styles.freeOptionBox}>
+            <Ionicons name="gift-outline" size={15} color={colors.forest} />
+            <T style={styles.freeOptionText}>{freeOptionLabel}</T>
+          </View>
+        )}
+      </Card>
 
-      <Field
-        label="Principal amount (RM)"
-        placeholder="3,000"
-        value={principal}
-        onChangeText={setPrincipal}
-        keyboardType="decimal-pad"
-        style={{ marginTop: 16 }}
-      />
-
-      <SelectField
-        label={debtType === 'PTPTN' ? 'Installment duration (months / years)' : 'Installment duration (months)'}
-        options={durationLabels}
-        value={debtType === 'PTPTN'
-          ? `${Number(duration)} months (${Number(duration) / 12} ${Number(duration) / 12 === 1 ? 'year' : 'years'})`
-          : `${Number(duration)} ${Number(duration) === 1 ? 'month' : 'months'}`}
-        onChange={(label) => {
-          const months = Number(label.split(' ')[0]);
-          if (Number.isInteger(months)) setDuration(String(months));
-        }}
-      />
-
-      <View style={styles.rateNote}>
-        <View style={styles.rateIcon}>
-          <Ionicons name="lock-closed-outline" size={13} color={colors.forest} />
-        </View>
-        <T style={styles.rateHint}>
-          Rate set by the system: {autoRate === null ? 'loading…' : `${autoRate}% p.a.`}
-        </T>
-      </View>
-      {freeOptionLabel !== '' && (
-        <T style={styles.rateHint}>Free option: {freeOptionLabel}</T>
-      )}
-
-      {estimated && (
+      {estimated ? (
         <Card style={styles.estimateCard}>
           <View style={styles.estimateRow}>
             <View style={{ flex: 1 }}>
@@ -383,13 +413,20 @@ export default function Calculator() {
             {formatRM(estimated.total, 2)}
           </T>
         </Card>
+      ) : (
+        <T style={styles.emptyEstimate}>
+          Enter the principal amount and duration to see your estimated monthly payment.
+        </T>
       )}
+
+      <T style={styles.checkHint}>
+        We compare this new payment with your saved income and current debts.
+      </T>
 
       <Button
         label={checking ? 'Checking…' : 'Check affordability'}
         onPress={() => void runCheck(false)}
         disabled={checking || autoRate === null}
-        style={{ marginTop: 4 }}
       />
 
       {error !== '' && <T style={styles.error}>{error}</T>}
@@ -539,6 +576,39 @@ const styles = StyleSheet.create({
   },
   typeChip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  formCard: { padding: 16, marginBottom: 16 },
+  stepHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+  stepBadge: {
+    width: 27,
+    height: 27,
+    borderRadius: 14,
+    backgroundColor: colors.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepNumber: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  stepTitle: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  stepHint: { fontSize: 11, color: colors.sage, marginTop: 2, lineHeight: 16 },
+  stepDivider: { height: 1, backgroundColor: colors.line, marginVertical: 18 },
+  fieldHelp: { fontSize: 11, color: colors.sage, lineHeight: 16, marginTop: -8, marginBottom: 14 },
+  studyBox: {
+    backgroundColor: colors.lavenderPale,
+    borderRadius: radius.base,
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    marginTop: 2,
+  },
+  studyHint: { fontSize: 11, color: colors.inkSoft, lineHeight: 16, marginTop: -6, paddingBottom: 12 },
+  freeOptionBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: colors.forestPale,
+    borderRadius: radius.base,
+    padding: 10,
+    marginTop: 10,
+  },
+  freeOptionText: { flex: 1, fontSize: 11, color: colors.forest, lineHeight: 16, fontWeight: '600' },
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 9,
@@ -559,7 +629,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     marginTop: 16,
-    marginBottom: 16,
+    marginBottom: 10,
   },
   rateIcon: {
     width: 24,
@@ -570,7 +640,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rateHint: { flex: 1, fontSize: 11, fontWeight: '600', color: colors.forest },
-  estimateCard: { backgroundColor: colors.lime, borderColor: colors.lime, marginBottom: 18 },
+  estimateCard: {
+    backgroundColor: colors.lime,
+    borderColor: colors.lime,
+    marginTop: 16,
+    marginBottom: 14,
+  },
   estimateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   estimateIcon: {
     width: 44,
@@ -582,6 +657,21 @@ const styles = StyleSheet.create({
   },
   estimatedValue: { fontSize: 28, fontWeight: '600', marginTop: 4, color: colors.ink },
   estimatedMeta: { fontSize: 11, color: 'rgba(48,78,33,0.72)', marginTop: 4, lineHeight: 17 },
+  emptyEstimate: {
+    fontSize: 12,
+    color: colors.inkSoft,
+    lineHeight: 18,
+    textAlign: 'center',
+    marginTop: 14,
+    marginBottom: 4,
+  },
+  checkHint: {
+    fontSize: 11,
+    color: colors.sage,
+    lineHeight: 16,
+    textAlign: 'center',
+    marginBottom: 10,
+  },
   error: { color: colors.rust, fontSize: 13, marginTop: 12 },
   staleHint: { fontSize: 11, color: colors.inkSoft, textAlign: 'center', marginTop: 12 },
   resultCard: { marginTop: 18 },
