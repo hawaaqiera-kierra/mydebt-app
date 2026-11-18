@@ -50,7 +50,7 @@ export default function Forgot() {
         setNotice(
           sent
             ? "A 4-digit reset code was sent to this device. It expires in 30 minutes."
-            : `Your 4-digit reset code is ${res.devCode}. It expires in 30 minutes.`,
+            : `Notifications are off. Enable them for Expo Go, or use this code: ${res.devCode}`,
         );
       } else {
         setNotice(

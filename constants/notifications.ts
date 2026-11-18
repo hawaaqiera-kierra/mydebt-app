@@ -145,35 +145,41 @@ export async function sendCodeNotification(
   expiresMinutes: number
 ) {
   if (Platform.OS === 'web') return false;
-  const allowed = await ensurePermission();
-  if (!allowed) return false;
 
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CODE_CHANNEL, {
-      name: 'Account verification codes',
-      // eslint-disable-next-line import/namespace
-      importance: Notifications.AndroidImportance.HIGH,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#6C4CF1',
-      sound: 'default',
+  try {
+    const allowed = await ensurePermission();
+    if (!allowed) return false;
+
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(CODE_CHANNEL, {
+        name: 'Account verification codes',
+        // eslint-disable-next-line import/namespace
+        importance: Notifications.AndroidImportance.HIGH,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#6C4CF1',
+        sound: 'default',
+      });
+    }
+
+    const label = kind === 'reset' ? 'password reset' : 'verification';
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `MyDebt ${label} code`,
+        body: `Your 4-digit ${label} code is ${code}. It expires in ${expiresMinutes} minutes.`,
+        data: { url: kind === 'reset' ? '/forgot' : '/login' },
+        sound: 'default',
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: 1,
+        channelId: CODE_CHANNEL,
+      },
     });
+    return true;
+  } catch (error) {
+    console.warn('Could not show the local code notification:', error);
+    return false;
   }
-
-  const label = kind === 'reset' ? 'password reset' : 'verification';
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: `MyDebt ${label} code`,
-      body: `Your 4-digit ${label} code is ${code}. It expires in ${expiresMinutes} minutes.`,
-      data: { url: kind === 'reset' ? '/forgot' : '/login' },
-      sound: 'default',
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date: new Date(Date.now() + 1000),
-      channelId: CODE_CHANNEL,
-    },
-  });
-  return true;
 }
 
 /**

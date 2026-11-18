@@ -86,12 +86,11 @@ export default function Login() {
           `We sent a 4-digit verification code to ${email}. Check your inbox and spam folder. It expires in 10 minutes.`
         );
       } else if (res.devCode) {
-        const message = `Your 4-digit verification code is ${res.devCode}. It expires in 10 minutes.`;
         const sent = await sendCodeNotification(res.devCode, 'verification', 10);
         setNotice(
           sent
             ? 'A 4-digit verification code was sent to this device. It expires in 10 minutes.'
-            : message
+            : `Notifications are off. Enable them for Expo Go, or use this code: ${res.devCode}`
         );
       }
       setStep('verify');
