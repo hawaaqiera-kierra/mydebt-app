@@ -103,13 +103,14 @@ uses its percentage rates.
 
 `debtType` and `bnplProvider` are **not columns in `debts`**. The API reads them
 from the `debt_details` view, which joins the two subtype tables. Each subtype
-table has a unique `debtID`, so a debt can have at most one subtype row.
+table uses `debtID` as its primary key (inherited from `debts`), so a debt can
+have at most one subtype row and no separate subtype `id`.
 
 Unused settings `notify_weekly` and `biometric_lock` were removed.
 
-All primary keys are `AUTO_INCREMENT`:
-`debtor.debtorID`, `debts.debtID`, `payments.paymentID`, `debt_ptptn.id`,
-`debt_bnpl.id`. New rows get the next ID; updates keep the existing ID.
+The auto-increment primary keys are `debtor.debtorID`, `debts.debtID` and
+`payments.paymentID`. The child tables `debt_ptptn` and `debt_bnpl` do not have
+their own `id`; they inherit `debtID` as both primary key and foreign key.
 
 ## 4. Main screens
 
