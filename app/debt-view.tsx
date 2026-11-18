@@ -446,7 +446,7 @@ export default function DebtView() {
                 const label = status === 'completed' ? 'Completed' : status === 'overdue' ? 'Overdue' : 'Pending';
                 const dateLabel =
                   status === 'completed'
-                    ? formatDate(payment.paymentDate)
+                    ? `Paid on ${formatDate(payment.paymentDate)}`
                     : `Due ${formatDate(payment.scheduledDate)}`;
                 return (
                   <Row key={payment.paymentID}>

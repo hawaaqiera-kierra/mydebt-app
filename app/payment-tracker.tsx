@@ -82,6 +82,15 @@ function monthKeyFor(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatPaymentDate(value?: string | null) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
+  return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
+}
+
 function ordinalSuffix(n: number) {
   const v = n % 100;
   const s = ['th', 'st', 'nd', 'rd'];
@@ -228,6 +237,7 @@ export default function PaymentTracker() {
   const pendingLateTotal = pending?.latePreview?.totalIfLate ?? pendingValue;
   const pendingLateFee = pending?.latePreview?.lateFee ?? 0;
   const now = new Date();
+  const currentMonthKey = monthKeyFor(now);
   const previousMonthKey = monthKeyFor(new Date(now.getFullYear(), now.getMonth() - 1, 1));
   const activeDebts = debts.filter((debt) => debt.status === 'active');
   const statusFor = (debt: Debt) => {
@@ -307,6 +317,12 @@ export default function PaymentTracker() {
               status === 'completed' ? 'forest' : status === 'overdue' ? 'rust' : 'amber';
             const statusLabel =
               status === 'completed' ? 'Completed' : status === 'overdue' ? 'Overdue' : 'Pending';
+            const selectedMonthKey =
+              monthFilter === 'previous' ? previousMonthKey : currentMonthKey;
+            const completedDate =
+              status === 'completed'
+                ? debt.paymentDatesByMonth?.[selectedMonthKey] ?? null
+                : null;
             const dueText =
               days === null
                 ? `Due day ${dueDay}${ordinalSuffix(dueDay)}`
@@ -358,9 +374,10 @@ export default function PaymentTracker() {
 
                 {alreadyPaid ? (
                   <T style={styles.paidNote}>
-                    {monthFilter === 'previous'
-                      ? 'Completed last month.'
-                      : 'Completed this month. Available again next month.'}
+                    {completedDate
+                      ? `Completed on ${formatPaymentDate(completedDate)}.`
+                      : 'Completed.'}
+                    {monthFilter === 'previous' ? '' : ' Available again next month.'}
                   </T>
                 ) : monthFilter === 'previous' ? null : canLog ? (
                   <Button

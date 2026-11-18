@@ -120,6 +120,7 @@ export type Debt = {
   created_at?: string; // used for sorting and report projections
   currentPaymentStatus?: 'completed' | 'pending' | 'overdue' | null;
   paymentStatusByMonth?: Record<string, 'completed' | 'pending' | 'overdue'>;
+  paymentDatesByMonth?: Record<string, string | null>;
   latePreview?: LatePreview;
 };
 
