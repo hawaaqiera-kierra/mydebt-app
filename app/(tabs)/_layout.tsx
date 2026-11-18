@@ -201,5 +201,18 @@ const styles = StyleSheet.create({
     gap: 3,
     paddingVertical: 6,
   },
-  label: { fontSize: 10, fontWeight: '700', letterSpacing: 0.1 },
+  label: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+    textAlign: 'center',
+    maxWidth: '100%',
+    paddingHorizontal: 2,
+    backgroundColor: 'transparent',
+    // Remove any inherited text shadow/outline on Android.
+    textShadowColor: 'transparent',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 0,
+    includeFontPadding: false,
+  },
 });
