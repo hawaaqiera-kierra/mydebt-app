@@ -239,7 +239,7 @@ export default function DebtView() {
   const currentHistoryMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const previousDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const previousHistoryMonth = `${previousDate.getFullYear()}-${String(previousDate.getMonth() + 1).padStart(2, '0')}`;
-  const filteredHistory = history.filter((payment) => {
+  const filteredHistory = completedHistory.filter((payment) => {
     if (historyFilter === 'all') return true;
     const key = paymentMonthKey(payment);
     return key === (historyFilter === 'previous' ? previousHistoryMonth : currentHistoryMonth);
@@ -433,10 +433,10 @@ export default function DebtView() {
             {filteredHistory.length === 0 ? (
               <T style={styles.historyEmpty}>
                 {historyFilter === 'all'
-                  ? 'No payments logged yet.'
+                  ? 'No completed payments logged yet.'
                   : historyFilter === 'previous'
-                    ? 'No payments recorded last month.'
-                    : 'No payments recorded this month.'}
+                    ? 'No completed payments recorded last month.'
+                    : 'No completed payments recorded this month.'}
               </T>
             ) : (
               filteredHistory.map((payment) => {

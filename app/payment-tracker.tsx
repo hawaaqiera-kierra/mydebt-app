@@ -44,33 +44,34 @@ function parseDateOnly(value?: string | null) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+function effectiveStartDate(debt: Debt) {
+  const startDate = parseDateOnly(debt.startDate);
+  const addedDate = parseDateOnly(debt.created_at);
+  return startDate && addedDate
+    ? new Date(Math.max(startDate.getTime(), addedDate.getTime()))
+    : startDate || addedDate;
+}
+
+/** Due date in a specific month, or null if the debt did not exist yet. */
+function dueDateForMonth(debt: Debt, year: number, monthIndex: number) {
+  const dueDay = Number(debt.dueDate || 1);
+  const lastDay = new Date(year, monthIndex + 1, 0).getDate();
+  const due = new Date(year, monthIndex, Math.min(dueDay, lastDay));
+  const effectiveStart = effectiveStartDate(debt);
+  if (effectiveStart && due < effectiveStart) return null;
+  return due;
+}
+
 /**
  * The next due date for this debt. If this month's due day passed before the
  * debt started, the first payment is next month instead of immediately overdue.
  */
 function nextDueDate(debt: Debt, now: Date = new Date()) {
-  const dueDay = Number(debt.dueDate || 1);
-  const thisMonthLast = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const thisMonthDue = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    Math.min(dueDay, thisMonthLast)
+  return (
+    dueDateForMonth(debt, now.getFullYear(), now.getMonth()) ??
+    dueDateForMonth(debt, now.getFullYear(), now.getMonth() + 1) ??
+    new Date(now.getFullYear(), now.getMonth() + 1, Number(debt.dueDate || 1))
   );
-  const startDate = parseDateOnly(debt.startDate);
-  const addedDate = parseDateOnly(debt.created_at);
-  const effectiveStart =
-    startDate && addedDate
-      ? new Date(Math.max(startDate.getTime(), addedDate.getTime()))
-      : startDate || addedDate;
-  if (effectiveStart && thisMonthDue < effectiveStart) {
-    const nextMonthLast = new Date(now.getFullYear(), now.getMonth() + 2, 0).getDate();
-    return new Date(
-      now.getFullYear(),
-      now.getMonth() + 1,
-      Math.min(dueDay, nextMonthLast)
-    );
-  }
-  return thisMonthDue;
 }
 
 function daysUntil(date: Date, now: Date = new Date()) {
@@ -114,7 +115,7 @@ export default function PaymentTracker() {
   const showSuccess = useSuccessToast();
   const [debts, setDebts] = useState<Debt[]>([]);
   const [paidThisMonth, setPaidThisMonth] = useState<Set<number>>(new Set());
-  const [monthFilter, setMonthFilter] = useState<'current' | 'previous' | 'all'>('current');
+  const [monthFilter, setMonthFilter] = useState<'current' | 'next' | 'previous' | 'all'>('current');
   const [pending, setPending] = useState<Debt | null>(null);
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [lateInfo, setLateInfo] = useState<{
@@ -238,10 +239,15 @@ export default function PaymentTracker() {
   const pendingLateFee = pending?.latePreview?.lateFee ?? 0;
   const now = new Date();
   const currentMonthKey = monthKeyFor(now);
+  const nextMonthDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const nextMonthKey = monthKeyFor(nextMonthDate);
   const previousMonthKey = monthKeyFor(new Date(now.getFullYear(), now.getMonth() - 1, 1));
   const activeDebts = debts.filter((debt) => debt.status === 'active');
   const statusFor = (debt: Debt) => {
     if (monthFilter === 'previous') return debt.paymentStatusByMonth?.[previousMonthKey] ?? null;
+    if (monthFilter === 'next') {
+      return debt.paymentStatusByMonth?.[nextMonthKey] ?? 'pending';
+    }
     return debt.currentPaymentStatus ?? (monthFilter === 'all' ? 'pending' : null);
   };
   const visibleDebts =
@@ -249,18 +255,28 @@ export default function PaymentTracker() {
       ? debts.filter((debt) => Boolean(debt.paymentStatusByMonth?.[previousMonthKey]))
       : monthFilter === 'current'
         ? activeDebts.filter((debt) => Boolean(debt.currentPaymentStatus))
-        : activeDebts;
+        : monthFilter === 'next'
+          ? activeDebts.filter((debt) =>
+              Boolean(dueDateForMonth(debt, nextMonthDate.getFullYear(), nextMonthDate.getMonth()))
+            )
+          : activeDebts;
   const orderedDebts = [...visibleDebts].sort((a, b) => {
     const statusRank = (debt: Debt) => {
       const status = statusFor(debt);
       if (monthFilter === 'previous') {
         return status === 'overdue' ? 0 : status === 'pending' ? 1 : 2;
       }
+      if (monthFilter === 'next') return 0;
       return status === 'completed' || paidThisMonth.has(debt.debtID) ? 1 : 0;
     };
     const rank = statusRank(a) - statusRank(b);
     if (rank !== 0) return rank;
     if (monthFilter === 'previous') return Number(a.dueDate) - Number(b.dueDate);
+    if (monthFilter === 'next') {
+      const dueA = dueDateForMonth(a, nextMonthDate.getFullYear(), nextMonthDate.getMonth());
+      const dueB = dueDateForMonth(b, nextMonthDate.getFullYear(), nextMonthDate.getMonth());
+      return (dueA?.getTime() ?? 0) - (dueB?.getTime() ?? 0);
+    }
     return nextDueDate(a).getTime() - nextDueDate(b).getTime();
   });
 
@@ -273,6 +289,7 @@ export default function PaymentTracker() {
       <View style={styles.filterRow}>
         {[
           { key: 'current' as const, label: 'This month' },
+          { key: 'next' as const, label: 'Next month' },
           { key: 'previous' as const, label: 'Last month' },
           { key: 'all' as const, label: 'All' },
         ].map((filter) => {
@@ -295,30 +312,63 @@ export default function PaymentTracker() {
           <T style={{ fontSize: 13, color: colors.sage }}>
             {monthFilter === 'previous'
               ? 'No payments recorded last month.'
-              : 'No payments for this month.'}
+              : monthFilter === 'next'
+                ? 'No payments due next month.'
+                : 'No payments for this month.'}
           </T>
         </Card>
       ) : (
         <>
           <SectionTitle first>
-            {monthFilter === 'previous' ? 'Last month' : monthFilter === 'current' ? 'This month' : 'All payments'}
+            {monthFilter === 'previous'
+              ? 'Last month'
+              : monthFilter === 'next'
+                ? 'Next month'
+                : monthFilter === 'current'
+                  ? 'This month'
+                  : 'All payments'}
           </SectionTitle>
           {orderedDebts.map((debt) => {
             const dueDay = Number(debt.dueDate);
             const status = statusFor(debt);
-            const days = monthFilter === 'previous' ? null : daysUntil(nextDueDate(debt));
+            const nextMonthDue = dueDateForMonth(
+              debt,
+              nextMonthDate.getFullYear(),
+              nextMonthDate.getMonth()
+            );
+            const days =
+              monthFilter === 'previous'
+                ? null
+                : monthFilter === 'next'
+                  ? nextMonthDue
+                    ? daysUntil(nextMonthDue)
+                    : null
+                  : daysUntil(nextDueDate(debt));
             const windowDays = Number(debt.reminderDaysBefore ?? 3);
-            const canLog = monthFilter !== 'previous' && days !== null && days <= windowDays;
-            const daysUntilOpen = days === null ? 0 : days - windowDays;
+            const currentDue = nextDueDate(debt);
+            const isCurrentDue =
+              currentDue.getFullYear() === now.getFullYear() &&
+              currentDue.getMonth() === now.getMonth();
+            const canLog =
+              (monthFilter === 'current' || monthFilter === 'all') &&
+              isCurrentDue &&
+              days !== null &&
+              days <= windowDays;
+            const daysUntilOpen = days === null ? 0 : Math.max(0, days - windowDays);
             const alreadyPaid =
               status === 'completed' ||
-              (monthFilter !== 'previous' && paidThisMonth.has(debt.debtID));
+              ((monthFilter === 'current' || monthFilter === 'all') &&
+                paidThisMonth.has(debt.debtID));
             const statusTone =
               status === 'completed' ? 'forest' : status === 'overdue' ? 'rust' : 'amber';
             const statusLabel =
               status === 'completed' ? 'Completed' : status === 'overdue' ? 'Overdue' : 'Pending';
             const selectedMonthKey =
-              monthFilter === 'previous' ? previousMonthKey : currentMonthKey;
+              monthFilter === 'previous'
+                ? previousMonthKey
+                : monthFilter === 'next'
+                  ? nextMonthKey
+                  : currentMonthKey;
             const completedDate =
               status === 'completed'
                 ? debt.paymentDatesByMonth?.[selectedMonthKey] ?? null
