@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppScreen, Button, Card, Eyebrow, Field, SectionTitle, SelectField, T } from '../../components/mydebt-ui';
+import { DateField } from '../../components/date-picker';
 import { apiGet } from '../../constants/api';
 import { colors, dtiColor, dtiLevelFromValue, formatRM, radius } from '../../constants/mydebt';
 import { getUser } from '../../constants/session';
@@ -44,6 +45,10 @@ type CalculatorResult = {
   suggestedWaitMonths: number | null;
   manageableWaitMonths: number | null;
   suggestedDate: string | null;
+  studyEndDate?: string | null;
+  waiverDeadline?: string | null;
+  waiverEligible?: boolean;
+  timingAdvice?: string | null;
   firstClearDebtName: string | null;
   firstClearDate: string | null;
 };
@@ -97,6 +102,7 @@ export default function Calculator() {
   const [bnplProvider, setBnplProvider] = useState('SPayLater');
   const [principal, setPrincipal] = useState('');
   const [duration, setDuration] = useState('12');
+  const [studyEndDate, setStudyEndDate] = useState('');
   const [result, setResult] = useState<CalculatorResult | null>(null);
   const [checkedInputs, setCheckedInputs] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -110,7 +116,7 @@ export default function Calculator() {
       .catch(() => setError('Could not load the debt rates. Please try again.'));
   }, []);
 
-  const inputKey = `${debtType}|${bnplProvider}|${parseAmount(principal)}|${duration}`;
+  const inputKey = `${debtType}|${bnplProvider}|${parseAmount(principal)}|${duration}|${studyEndDate}`;
 
   const durationOptions = useMemo(() => {
     if (!policies) return FALLBACK_BNPL_DURATIONS;
@@ -173,6 +179,10 @@ export default function Calculator() {
       setError('Please choose the duration.');
       return;
     }
+    if (debtType === 'PTPTN' && !studyEndDate) {
+      setError('Please enter your PTPTN study end date.');
+      return;
+    }
 
     Keyboard.dismiss();
     if (!keepResult) {
@@ -188,6 +198,7 @@ export default function Calculator() {
         `bnplType=${encodeURIComponent(debtType === 'BNPL' ? bnplProvider : '')}`,
         `principalAmount=${encodeURIComponent(String(value))}`,
         `installmentDuration=${months}`,
+        ...(debtType === 'PTPTN' ? [`studyEndDate=${encodeURIComponent(studyEndDate)}`] : []),
       ].join('&');
       const res = await apiGet<CalculatorResult>(`/api/calculator?${query}`);
       setResult(res);
@@ -201,7 +212,7 @@ export default function Calculator() {
     } finally {
       setChecking(false);
     }
-  }, [bnplProvider, debtType, duration, inputKey, principal, router]);
+  }, [bnplProvider, debtType, duration, inputKey, principal, router, studyEndDate]);
 
   useEffect(() => {
     resultRef.current = result;
@@ -304,6 +315,20 @@ export default function Calculator() {
               );
             })}
           </View>
+        </View>
+      )}
+
+      {debtType === 'PTPTN' && (
+        <View style={{ marginTop: 16 }}>
+          <DateField
+            label="Study end date"
+            value={studyEndDate}
+            onChange={setStudyEndDate}
+            maxDate={new Date()}
+          />
+          <T style={styles.timingText}>
+            MyDebt will check the 12-month ujrah waiver window and suggest timing from this date.
+          </T>
         </View>
       )}
 
@@ -463,6 +488,18 @@ export default function Calculator() {
               <View style={{ flex: 1 }}>
                 <T style={styles.timingTitle}>Suggested timing</T>
                 <T style={styles.timingText}>{timingText}</T>
+              </View>
+            </View>
+          )}
+
+          {result.timingAdvice && (
+            <View style={styles.timingBox}>
+              <View style={styles.timingIcon}>
+                <Ionicons name="school-outline" size={16} color={colors.forest} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T style={styles.timingTitle}>PTPTN ujrah waiver</T>
+                <T style={styles.timingText}>{result.timingAdvice}</T>
               </View>
             </View>
           )}

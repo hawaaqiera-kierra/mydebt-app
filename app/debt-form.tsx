@@ -321,7 +321,7 @@ export default function DebtForm() {
           reminderDaysBefore: editReminderDays,
           notes: notes.trim() || null,
           ...(type === 'PTPTN'
-            ? { institutionName: institutionName.trim(), studyLevel, studyEndDate }
+            ? { institutionName: institutionName.trim(), studyLevel }
             : {}),
         });
         showSuccess('Debt Successfully Updated');
@@ -527,12 +527,6 @@ export default function DebtForm() {
                 onChangeText={setInstitutionName}
               />
               <SelectField label="Study level" options={STUDY_LEVELS} value={studyLevel} onChange={setStudyLevel} />
-              <DateField
-                label="Study end date"
-                value={studyEndDate}
-                onChange={setStudyEndDate}
-                maxDate={new Date()}
-              />
             </>
           )}
 
