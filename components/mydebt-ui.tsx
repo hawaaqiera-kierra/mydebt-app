@@ -272,17 +272,23 @@ export function AuthHero({
   useLightStatusBar();
   return (
     <View style={[s.authHero, { height: 235 + insets.top }]}>
-      <View style={s.authLogoWrap}>
-        <Image
-          source={require("../assets/images/mydebt-profile.png")}
-          style={s.authLogo}
-          resizeMode="cover"
-        />
+      <View style={s.authBrandRow}>
+        <View style={s.authLogoWrap}>
+          <Image
+            source={require("../assets/images/mydebt-profile.png")}
+            style={s.authLogo}
+            resizeMode="cover"
+          />
+        </View>
+        <View>
+          <T serif style={s.authBrand}>MyDebt</T>
+          <T style={s.authTagline}>Personal debt management</T>
+        </View>
       </View>
       <T
         serif
         style={{
-          fontSize: 26,
+          fontSize: 22,
           fontWeight: "600",
           color: colors.white,
           textAlign: "center",
@@ -292,7 +298,7 @@ export function AuthHero({
       </T>
       <T
         style={{
-          fontSize: 13,
+          fontSize: 12,
           color: "rgba(255,255,255,0.7)",
           marginTop: 4,
           textAlign: "center",
@@ -1082,17 +1088,30 @@ const s = StyleSheet.create({
     paddingHorizontal: 24,
     paddingBottom: 26,
   },
+  authBrandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 14,
+  },
+  authBrand: { fontSize: 30, fontWeight: "600", color: colors.white, letterSpacing: -0.6 },
+  authTagline: {
+    fontSize: 9,
+    color: "rgba(255,255,255,0.58)",
+    textTransform: "uppercase",
+    letterSpacing: 1.1,
+    marginTop: 1,
+  },
   authLogoWrap: {
-    width: 116,
+    width: 58,
     aspectRatio: 940 / 788,
-    borderRadius: radius.base,
+    borderRadius: 16,
     backgroundColor: "#134D01",
     borderWidth: 1,
     borderColor: "#134D01",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-    marginBottom: 14,
   },
   authLogo: { width: "100%", height: "100%" },
 

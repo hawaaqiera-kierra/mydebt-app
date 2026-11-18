@@ -1,10 +1,11 @@
 /** Login screen. Sends incomplete profiles to the onboarding flow. */
+import { Ionicons } from '@expo/vector-icons';
 import { isProfileComplete, setUser } from '../constants/session';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AuthHero, Button, CodeInput, Field, IconButton, KeyboardAwareScrollView, PasswordField, T, TabSwitch } from '../components/mydebt-ui';
+import { AuthHero, Button, Card, CodeInput, Field, IconButton, KeyboardAwareScrollView, PasswordField, T, TabSwitch } from '../components/mydebt-ui';
 import { useSuccessToast } from '../components/success-toast';
 import { apiPost, User } from '../constants/api';
 import { colors } from '../constants/mydebt';
@@ -163,8 +164,8 @@ export default function Login() {
         title={isLogin ? 'Welcome back' : 'Start your plan'}
         subtitle={
           isLogin
-            ? 'Log in to keep your payoff plan on track'
-            : 'Two minutes to a clearer picture of your debt'
+            ? 'Log in to MyDebt to keep your payoff plan on track'
+            : 'Create your MyDebt account in about two minutes'
         }
       />
 
@@ -182,16 +183,35 @@ export default function Login() {
                 }}
               />
             </View>
-            <T style={{ fontSize: 13, color: colors.sage, marginBottom: 2 }}>
-              Enter the 4-digit code for {email}
-            </T>
-            <CodeInput value={code} onChange={setCode} autoFocus />
-            {notice !== '' && error === '' && <T style={styles.notice}>{notice}</T>}
-            {error !== '' && <T style={styles.error}>{error}</T>}
-            <Pressable onPress={() => void handleResendRegister()} disabled={resending} style={styles.resend}>
-              <T style={styles.link}>{resending ? 'Resending…' : 'Resend code'}</T>
-            </Pressable>
-            <Button label={loading ? 'Verifying…' : 'Verify'} onPress={handleVerify} />
+            <Card style={styles.formCard}>
+              <T style={styles.formKicker}>Verify your email</T>
+              <T style={styles.formTitle}>Check your inbox</T>
+              <T style={styles.formHint}>Enter the 4-digit code for {email}</T>
+              <CodeInput value={code} onChange={setCode} autoFocus />
+              {notice !== '' && error === '' && (
+                <View style={styles.noticeBox}>
+                  <Ionicons name="checkmark-circle-outline" size={16} color={colors.forest} />
+                  <T style={styles.notice}>{notice}</T>
+                </View>
+              )}
+              {error !== '' && (
+                <View style={styles.errorBox}>
+                  <Ionicons name="alert-circle-outline" size={16} color={colors.rust} />
+                  <T style={styles.error}>{error}</T>
+                </View>
+              )}
+              <Pressable
+                onPress={() => void handleResendRegister()}
+                disabled={resending}
+                style={styles.resend}>
+                <T style={styles.link}>{resending ? 'Resending…' : 'Resend code'}</T>
+              </Pressable>
+              <Button
+                label={loading ? 'Verifying…' : 'Verify'}
+                onPress={handleVerify}
+                disabled={loading}
+              />
+            </Card>
           </View>
         ) : (
           <View style={{ gap: 14 }}>
@@ -201,68 +221,89 @@ export default function Login() {
               onChange={(i) => switchMode(i === 0 ? 'login' : 'register')}
             />
 
-            {!isLogin && (
+            <Card style={styles.formCard}>
+              {!isLogin && (
+                <Field
+                  label="Full name"
+                  placeholder="Nur Aisyah binti Rahman"
+                  value={name}
+                  onChangeText={setName}
+                  autoCapitalize="words"
+                />
+              )}
+
               <Field
-                label="Full name"
-                placeholder="Nur Aisyah binti Rahman"
-                value={name}
-                onChangeText={setName}
+                label="Email address"
+                placeholder="you@email.com"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
               />
-            )}
-
-            <Field
-              label="Email address"
-              placeholder="you@email.com"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-            />
-            <PasswordField
-              label="Password"
-              placeholder={isLogin ? '••••••••••' : 'At least 8 characters'}
-              value={password}
-              onChangeText={setPassword}
-            />
-
-            {!isLogin && (
               <PasswordField
-                label="Confirm password"
-                placeholder="Re-enter password"
-                value={confirm}
-                onChangeText={setConfirm}
+                label="Password"
+                placeholder={isLogin ? 'Enter your password' : 'At least 8 characters'}
+                value={password}
+                onChangeText={setPassword}
               />
-            )}
 
-            {isLogin && (
-              <Pressable onPress={() => router.push('/forgot')} style={styles.forgot}>
-                <T style={styles.link}>Forgot password?</T>
-              </Pressable>
-            )}
+              {!isLogin && (
+                <>
+                  <PasswordField
+                    label="Confirm password"
+                    placeholder="Re-enter password"
+                    value={confirm}
+                    onChangeText={setConfirm}
+                  />
+                  <T style={styles.passwordHint}>Use at least 8 characters.</T>
+                </>
+              )}
 
-            {notice !== '' && error === '' && <T style={styles.notice}>{notice}</T>}
-            {error !== '' && <T style={styles.error}>{error}</T>}
+              {isLogin && (
+                <Pressable onPress={() => router.push('/forgot')} style={styles.forgot}>
+                  <T style={styles.link}>Forgot password?</T>
+                </Pressable>
+              )}
+
+              {notice !== '' && error === '' && (
+                <View style={styles.noticeBox}>
+                  <Ionicons name="checkmark-circle-outline" size={16} color={colors.forest} />
+                  <T style={styles.notice}>{notice}</T>
+                </View>
+              )}
+              {error !== '' && (
+                <View style={styles.errorBox}>
+                  <Ionicons name="alert-circle-outline" size={16} color={colors.rust} />
+                  <T style={styles.error}>{error}</T>
+                </View>
+              )}
+
+              {isLogin ? (
+                <Button
+                  label={loading ? 'Logging in…' : 'Log in'}
+                  onPress={handleLogin}
+                  disabled={loading}
+                />
+              ) : (
+                <Button
+                  label={loading ? 'Creating account…' : 'Create account'}
+                  style={{ marginTop: 6 }}
+                  onPress={handleRegister}
+                  disabled={loading}
+                />
+              )}
+            </Card>
 
             {isLogin ? (
-              <Button label={loading ? 'Logging in…' : 'Log in'} onPress={handleLogin} />
-            ) : (
-              <Button
-                label={loading ? 'Creating account…' : 'Create account'}
-                style={{ marginTop: 6 }}
-                onPress={handleRegister}
-              />
-            )}
-
-            {isLogin && (
-              <Pressable onPress={() => switchMode('register')} style={{ marginTop: 24 }}>
+              <Pressable onPress={() => switchMode('register')} style={{ marginTop: 4 }}>
                 <T style={styles.footer}>
                   New here? <T style={styles.link}>Create an account</T>
                 </T>
               </Pressable>
-            )}
-
-            {!isLogin && (
-              <T style={styles.terms}>By continuing you agree to the Terms of Service and Privacy Policy.</T>
+            ) : (
+              <T style={styles.terms}>
+                By continuing you agree to the Terms of Service and Privacy Policy.
+              </T>
             )}
           </View>
         )}
@@ -273,18 +314,48 @@ export default function Login() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
-  body: { paddingHorizontal: 22, paddingTop: 26 },
-  forgot: { alignSelf: 'flex-end', marginBottom: 22 },
-  resend: { alignSelf: 'flex-start', marginBottom: 4 },
-  link: { color: colors.forest, fontWeight: '600', fontSize: 13 },
-  error: { color: colors.rust, fontSize: 13, lineHeight: 18, marginBottom: 14 },
-  notice: { color: colors.forest, fontSize: 13, lineHeight: 18, marginBottom: 14 },
+  body: { paddingHorizontal: 18, paddingTop: 22 },
+  formCard: { padding: 18 },
+  formKicker: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.sage,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    marginBottom: 4,
+  },
+  formTitle: { fontSize: 20, fontWeight: '700', color: colors.ink },
+  formHint: { fontSize: 12, color: colors.sage, lineHeight: 17, marginTop: 4, marginBottom: 4 },
+  passwordHint: { fontSize: 10, color: colors.sage, lineHeight: 15, marginTop: -8, marginBottom: 10 },
+  forgot: { alignSelf: 'flex-end', marginBottom: 18 },
+  resend: { alignSelf: 'flex-start', marginBottom: 12 },
+  link: { color: colors.forest, fontWeight: '700', fontSize: 13 },
+  noticeBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+    backgroundColor: colors.forestPale,
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 14,
+  },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+    backgroundColor: colors.rustPale,
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 14,
+  },
+  error: { flex: 1, color: colors.rust, fontSize: 12, lineHeight: 17 },
+  notice: { flex: 1, color: colors.forest, fontSize: 12, lineHeight: 17 },
   footer: { textAlign: 'center', fontSize: 13, color: colors.sage },
   terms: {
     textAlign: 'center',
     fontSize: 11,
     color: colors.sage,
-    marginTop: 16,
+    marginTop: 2,
     lineHeight: 18,
   },
 });
