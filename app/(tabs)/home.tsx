@@ -50,7 +50,6 @@ export default function Dashboard() {
   const [user, setUserState] = useState<User | null>(getUser());
   const [greeting, setGreeting] = useState('Good morning');
   const [hasNewReminders, setHasNewReminders] = useState(false);
-  const [profilePromptVisible, setProfilePromptVisible] = useState(false);
   const [financePromptVisible, setFinancePromptVisible] = useState(false);
   const financePromptMonth = useRef<string | null>(null);
   const [debts, setDebts] = useState<Debt[]>([]);
@@ -169,18 +168,7 @@ export default function Dashboard() {
   const recommended = priority?.avalanche?.[0];
   const profileReady = isProfileComplete(user);
 
-  /** Add Debt is blocked until income and expenses are saved. */
-  const goAddDebt = () => {
-    if (!profileReady) {
-      setProfilePromptVisible(true);
-      return;
-    }
-    router.push('/debt-form');
-  };
-
   const actions = [
-    { label: 'Add debt', icon: 'add' as const, go: goAddDebt },
-    { label: 'Affordability', icon: 'calculator-outline' as const, go: () => router.navigate('/calculator') },
     { label: 'Log payment', icon: 'checkmark' as const, go: () => router.push('/payment-tracker') },
     { label: 'View DTI', icon: 'time-outline' as const, go: () => router.push('/decision') },
   ];
@@ -393,28 +381,6 @@ export default function Dashboard() {
             label: 'Later',
             variant: 'ghost',
             onPress: () => setFinancePromptVisible(false),
-          },
-        ]}
-      />
-
-      <ConfirmDialog
-        visible={profilePromptVisible}
-        title="Complete your profile first"
-        message="Add your monthly income and monthly expenses before creating a debt. This lets MyDebt calculate your DTI and affordability."
-        onClose={() => setProfilePromptVisible(false)}
-        horizontal
-        actions={[
-          {
-            label: 'Cancel',
-            variant: 'ghost',
-            onPress: () => setProfilePromptVisible(false),
-          },
-          {
-            label: 'Update profile',
-            onPress: () => {
-              setProfilePromptVisible(false);
-              router.push('/edit-profile?onboarding=1');
-            },
           },
         ]}
       />

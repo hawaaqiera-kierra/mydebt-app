@@ -31,10 +31,51 @@ function today() {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
-function daysUntilDue(dueDate: number, now: Date = new Date()) {
+function parseDateOnly(value?: string | null) {
+  if (!value) return null;
+  const text = String(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    const [year, month, day] = text.split('-').map(Number);
+    if (!year || !month || !day) return null;
+    return new Date(year, month - 1, day);
+  }
+  const date = new Date(text);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/**
+ * The next due date for this debt. If this month's due day passed before the
+ * debt started, the first payment is next month instead of immediately overdue.
+ */
+function nextDueDate(debt: Debt, now: Date = new Date()) {
+  const dueDay = Number(debt.dueDate || 1);
+  const thisMonthLast = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const thisMonthDue = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    Math.min(dueDay, thisMonthLast)
+  );
+  const startDate = parseDateOnly(debt.startDate);
+  const addedDate = parseDateOnly(debt.created_at);
+  const effectiveStart =
+    startDate && addedDate
+      ? new Date(Math.max(startDate.getTime(), addedDate.getTime()))
+      : startDate || addedDate;
+  if (effectiveStart && thisMonthDue < effectiveStart) {
+    const nextMonthLast = new Date(now.getFullYear(), now.getMonth() + 2, 0).getDate();
+    return new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      Math.min(dueDay, nextMonthLast)
+    );
+  }
+  return thisMonthDue;
+}
+
+function daysUntil(date: Date, now: Date = new Date()) {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const due = new Date(now.getFullYear(), now.getMonth(), dueDate);
-  return Math.round((due.getTime() - start.getTime()) / (24 * 60 * 60 * 1000));
+  return Math.round((date.getTime() - start.getTime()) / (24 * 60 * 60 * 1000));
 }
 
 function ordinalSuffix(n: number) {
@@ -179,14 +220,15 @@ export default function PaymentTracker() {
     showSuccess('Your Debt Payment Successfully Logged');
   };
 
-  const pendingValue = pending ? paymentAmount(pending) : 0;  const pendingPastDue = pending ? daysUntilDue(Number(pending.dueDate)) < 0 : false;
+  const pendingValue = pending ? paymentAmount(pending) : 0;
+  const pendingPastDue = pending ? daysUntil(nextDueDate(pending)) < 0 : false;
   const pendingLateTotal = pending?.latePreview?.totalIfLate ?? pendingValue;
   const pendingLateFee = pending?.latePreview?.lateFee ?? 0;
   // Unpaid debts first; paid-off debts are listed below active ones.
   const orderedDebts = [...debts].sort((a, b) => {
     const paidRank = Number(paidThisMonth.has(a.debtID)) - Number(paidThisMonth.has(b.debtID));
     if (paidRank !== 0) return paidRank;
-    return Number(a.dueDate) - Number(b.dueDate);
+    return nextDueDate(a).getTime() - nextDueDate(b).getTime();
   });
 
   return (
@@ -201,10 +243,10 @@ export default function PaymentTracker() {
         </Card>
       ) : (
         <>
-          <SectionTitle first>This month</SectionTitle>
+          <SectionTitle first>Payments</SectionTitle>
           {orderedDebts.map((debt) => {
             const dueDay = Number(debt.dueDate);
-            const days = daysUntilDue(dueDay);
+            const days = daysUntil(nextDueDate(debt));
             const windowDays = Number(debt.reminderDaysBefore ?? 3);
             const canLog = days <= windowDays;
             const daysUntilOpen = days - windowDays;
