@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
 
 import { T, useLightStatusBar } from '../components/mydebt-ui';
-import { colors, radius } from '../constants/mydebt';
+import { colors } from '../constants/mydebt';
 
 export default function Splash() {
   const router = useRouter();
@@ -28,12 +28,12 @@ export default function Splash() {
     };
   }, [router, slide]);
 
-  const translateX = slide.interpolate({ inputRange: [0, 1], outputRange: [-48, 120] });
+  const translateX = slide.interpolate({ inputRange: [0, 1], outputRange: [0, 72] });
 
   return (
     <View style={styles.wrap}>
       <View style={styles.mark}>
-        <Image source={require('../assets/images/mydebt-logo.png')} style={styles.logo} resizeMode="cover" />
+        <Image source={require('../assets/images/mydebt-profile.png')} style={styles.logo} resizeMode="cover" />
       </View>
       <T mono style={styles.tagline}>
         Every ringgit, accounted for
@@ -48,18 +48,16 @@ export default function Splash() {
 const styles = StyleSheet.create({
   wrap: {
     flex: 1,
-    backgroundColor: colors.forest,
+    backgroundColor: '#134D01',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 14,
   },
   mark: {
-    width: 124,
+    width: 168,
     aspectRatio: 940 / 788,
-    borderRadius: radius.base,
-    backgroundColor: colors.paper,
-    borderWidth: 1,
-    borderColor: colors.line,
+    borderRadius: 28,
+    backgroundColor: '#134D01',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

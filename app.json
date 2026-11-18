@@ -35,10 +35,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/mydebt-logo.png",
-          "imageWidth": 220,
+          "image": "./assets/images/mydebt-profile.png",
+          "imageWidth": 210,
           "resizeMode": "contain",
-          "backgroundColor": "#F7F1E3",
+          "backgroundColor": "#134D01",
           "dark": {
             "backgroundColor": "#134D01"
           }

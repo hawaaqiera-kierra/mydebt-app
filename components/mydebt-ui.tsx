@@ -274,7 +274,7 @@ export function AuthHero({
     <View style={[s.authHero, { height: 235 + insets.top }]}>
       <View style={s.authLogoWrap}>
         <Image
-          source={require("../assets/images/mydebt-logo.png")}
+          source={require("../assets/images/mydebt-profile.png")}
           style={s.authLogo}
           resizeMode="cover"
         />
@@ -1086,9 +1086,9 @@ const s = StyleSheet.create({
     width: 116,
     aspectRatio: 940 / 788,
     borderRadius: radius.base,
-    backgroundColor: colors.white,
+    backgroundColor: "#134D01",
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: "#134D01",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
