@@ -11,7 +11,6 @@ import Svg, { Circle, Defs, LinearGradient, Line, Path, Stop } from 'react-nativ
 
 import {
   AppScreen,
-  Button,
   Card,
   DebtIcon,
   Eyebrow,
@@ -375,11 +374,6 @@ export default function Reports() {
             </View>
           </View>
         )}
-        <Button
-          label="Open calendar"
-          style={{ marginTop: 16 }}
-          onPress={() => router.push('/calendar')}
-        />
       </Card>
     </AppScreen>
   );

@@ -170,6 +170,20 @@ export default function Settings() {
       </View>
 
       <View style={styles.group}>
+        <GroupLabel>Debt tools</GroupLabel>
+        <ListCard style={styles.listCard} pad={8}>
+          <Row onPress={() => router.push('/calendar')}>
+            <RowIcon name="calendar-outline" />
+            <View style={styles.rowText}>
+              <T style={styles.label}>Payment calendar</T>
+              <T style={styles.subLabel}>See due dates and payment status</T>
+            </View>
+            <Chevron />
+          </Row>
+        </ListCard>
+      </View>
+
+      <View style={styles.group}>
         <GroupLabel>Privacy</GroupLabel>
         <ListCard style={styles.listCard} pad={8}>
           <Row onPress={() => router.push('/privacy-policy')}>
