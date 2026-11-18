@@ -395,7 +395,7 @@ export default function Calculator() {
         )}
       </Card>
 
-      {estimated ? (
+      {estimated && (
         <Card style={styles.estimateCard}>
           <View style={styles.estimateRow}>
             <View style={{ flex: 1 }}>
@@ -413,10 +413,6 @@ export default function Calculator() {
             {formatRM(estimated.total, 2)}
           </T>
         </Card>
-      ) : (
-        <T style={styles.emptyEstimate}>
-          Enter the principal amount and duration to see your estimated monthly payment.
-        </T>
       )}
 
       <T style={styles.checkHint}>
@@ -657,14 +653,6 @@ const styles = StyleSheet.create({
   },
   estimatedValue: { fontSize: 28, fontWeight: '600', marginTop: 4, color: colors.ink },
   estimatedMeta: { fontSize: 11, color: 'rgba(48,78,33,0.72)', marginTop: 4, lineHeight: 17 },
-  emptyEstimate: {
-    fontSize: 12,
-    color: colors.inkSoft,
-    lineHeight: 18,
-    textAlign: 'center',
-    marginTop: 14,
-    marginBottom: 4,
-  },
   checkHint: {
     fontSize: 11,
     color: colors.sage,
