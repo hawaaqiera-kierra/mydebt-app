@@ -9,9 +9,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const STORAGE_PREFIX = 'mydebt.seenReminders.';
 
-/** Stable identity for one reminder: one debt + one due date. */
-export function reminderKey(item: { debtID: number; next_due: string }): string {
-  return `${item.debtID}:${item.next_due}`;
+/**
+ * Stable identity for one notification stage: one debt, one due date, and
+ * whether it is a before-due, due-today or overdue message. A new stage gets a
+ * new key so the red dot can appear again until that message is opened.
+ */
+export function reminderKey(item: {
+  debtID: number;
+  next_due: string;
+  days?: number;
+  overdue?: boolean;
+}): string {
+  const stage = item.overdue ? 'overdue' : item.days === 0 ? 'due' : 'before';
+  return `${item.debtID}:${item.next_due}:${stage}`;
 }
 
 const storageKey = (debtorID: number) => `${STORAGE_PREFIX}${debtorID}`;

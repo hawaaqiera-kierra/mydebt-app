@@ -244,7 +244,10 @@ export default function Dashboard() {
             </View>
             <Pressable
               style={styles.bell}
-              onPress={() => router.push('/reminders')}
+              onPress={() => {
+                setHasNewReminders(false);
+                router.push('/reminders');
+              }}
               accessibilityRole="button"
               accessibilityLabel="Notifications">
               <Ionicons name="notifications-outline" size={18} color={colors.ink} />
