@@ -18,7 +18,6 @@ type ProfileData = {
   debtorEmail: string;
   monthlyIncome: string | null;
   monthlyExpenses: string | null;
-  currency: string;
 };
 
 export default function EditProfile() {
@@ -87,7 +86,6 @@ export default function EditProfile() {
         ...user,
         monthlyIncome: profile.monthlyIncome,
         monthlyExpenses: profile.monthlyExpenses,
-        currency: profile.currency,
       });
       showSuccess('Profile Successfully Updated');
       if (onboarding) router.replace('/home');

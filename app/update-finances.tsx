@@ -66,7 +66,6 @@ export default function UpdateFinances() {
         ...current,
         monthlyIncome: profile.monthlyIncome,
         monthlyExpenses: profile.monthlyExpenses,
-        currency: profile.currency || current.currency,
       });
       showSuccess('Profile Successfully Updated');
     } catch (e) {

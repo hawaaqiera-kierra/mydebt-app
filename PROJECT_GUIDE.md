@@ -106,7 +106,8 @@ from the `debt_details` view, which joins the two subtype tables. Each subtype
 table uses `debtID` as its primary key (inherited from `debts`), so a debt can
 have at most one subtype row and no separate subtype `id`.
 
-Unused settings `notify_weekly` and `biometric_lock` were removed.
+Unused settings `notify_weekly`, `biometric_lock`, `currency`, `payoff_method`,
+`notify_reminders` and `notify_overdue` were removed.
 
 The auto-increment primary keys are `debtor.debtorID`, `debts.debtID` and
 `payments.paymentID`. The child tables `debt_ptptn` and `debt_bnpl` do not have
@@ -120,7 +121,7 @@ their own `id`; they inherit `debtID` as both primary key and foreign key.
 | My Debts | `app/(tabs)/debts.tsx` | Active first, paid below; Add Debt profile gate. |
 | Affordability | `app/(tabs)/calculator.tsx` | Compact debt-type chips, DTI result, suggested timing. |
 | Reports | `app/(tabs)/reports.tsx` | Snapshot, Cleared stat, interactive payment graph. No DTI. |
-| Profile | `app/(tabs)/settings.tsx` | Static profile header, stats, account/notifications/privacy. |
+| Profile | `app/(tabs)/settings.tsx` | Static profile header, stats, account/privacy actions. |
 | Debt detail | `app/debt-view.tsx` | Balance, next due, estimated payoff, actions. |
 | Add/Edit Debt | `app/debt-form.tsx` | Add gate, policy rate, payment schedule preview. |
 | Payment tracker | `app/payment-tracker.tsx` | On-time/late confirmation and payment logging. |
@@ -139,7 +140,6 @@ their own `id`; they inherit `debtID` as both primary key and foreign key.
 | POST | `/api/login` | Log in. |
 | POST | `/api/forgot-password`, `/api/reset-password/verify`, `/api/reset-password` | Password reset. |
 | POST | `/api/profile`, `/api/profile/update`, `/api/profile/password` | Profile read/update/password. |
-| POST | `/api/settings`, `/api/settings/update` | Notification preferences and other settings. |
 | GET | `/api/debt-policies` | Backend-owned rates and late-fee policies. |
 | POST/GET | `/api/debts` | Create/list debts. |
 | GET/PUT/DELETE | `/api/debts/:id` | Read/update/cancel a debt. |

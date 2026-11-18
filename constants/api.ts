@@ -4,7 +4,7 @@
 // Hosted builds: set EXPO_PUBLIC_API_URL to the public HTTPS API URL.
 // Do not use "localhost" on a physical device.
 const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
-export const API_URL = (configuredApiUrl || "http://10.82.153.182:3001").replace(
+export const API_URL = (configuredApiUrl || "http://10.82.159.108:3001").replace(
   /\/+$/,
   ""
 );
@@ -79,7 +79,6 @@ export type User = {
   debtorEmail: string;
   monthlyIncome: string | null; // MySQL DECIMAL arrives as a string
   monthlyExpenses: string | null; // MySQL DECIMAL arrives as a string
-  currency: string;
 };
 
 export type LatePreview = {
@@ -161,7 +160,7 @@ export type AffordabilityResult = {
   available: number;
 };
 
-export type PriorityResult = { avalanche: Debt[]; snowball: Debt[]; method?: 'avalanche' | 'snowball' };
+export type PriorityResult = { avalanche: Debt[]; snowball: Debt[] };
 
 /**
  * One reminder row.
@@ -173,13 +172,10 @@ export type ReminderItem = Debt & {
   days: number;
   overdue: boolean;
   due_soon: boolean;
-  remind: boolean;
 };
 
 export type RemindersResult = {
   reminders: ReminderItem[];
-  notify_reminders: boolean;
-  notify_overdue: boolean;
 };
 
 export type CalendarEvent = {

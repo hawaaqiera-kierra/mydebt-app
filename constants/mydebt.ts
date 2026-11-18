@@ -68,34 +68,13 @@ export function dtiColor(level: string): string {
   return toneColors[dtiTone(level)].fg;
 }
 
-const CURRENCY_SYMBOLS: Record<string, string> = {
-  MYR: 'RM',
-  USD: '$',
-  SGD: 'S$',
-  EUR: '€',
-  GBP: '£',
-  JPY: '¥',
-  IDR: 'Rp',
-  THB: '฿',
-  AUD: 'A$',
-  CNY: '¥',
-};
-
-let activeCurrency = 'MYR';
-
-// Called whenever the logged-in user's currency preference is known/changed.
-export function setActiveCurrency(currency: string) {
-  activeCurrency = CURRENCY_SYMBOLS[currency] ? currency : 'MYR';
-}
-
 /**
- * Formats money in the active currency with two decimal places by default,
+ * Formats money in Malaysian ringgit with two decimal places by default,
  * e.g. "RM 1,234.00" or "RM 1,234.50".
  * Intentionally avoids `Intl` so every device renders the same string.
  */
 export function formatRM(value: number, decimals = 2) {
   const [whole, dec] = value.toFixed(decimals).split('.');
   const withCommas = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  const symbol = CURRENCY_SYMBOLS[activeCurrency] ?? activeCurrency;
-  return `${symbol} ${withCommas}${dec ? '.' + dec : ''}`;
+  return `RM ${withCommas}${dec ? '.' + dec : ''}`;
 }

@@ -176,16 +176,6 @@ export async function sendCodeNotification(
   return true;
 }
 
-/** Cancels every scheduled local notification (used when reminders are turned off). */
-export async function disableDebtReminders() {
-  if (Platform.OS === 'web') return;
-  try {
-    await Notifications.cancelAllScheduledNotificationsAsync();
-  } catch (error) {
-    console.warn('Could not cancel debt reminders:', error);
-  }
-}
-
 /**
  * Removes reminder schedules created by older app versions.
  * This fixes stale notifications that still show old wording or amounts.
@@ -258,12 +248,11 @@ function reminderBody(item: Candidate) {
  * Months that already have a logged payment are skipped.
  * iOS allows up to 64 pending notifications, so only the soonest 60 are kept.
  */
-export async function syncDebtReminders(debts: Debt[], enabled: boolean, paymentHistory: Payment[] = []) {
+export async function syncDebtReminders(debts: Debt[], paymentHistory: Payment[] = []) {
   if (Platform.OS === 'web') return 0;
 
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
-    if (!enabled) return 0;
     if (!(await ensurePermission())) return 0;
 
     const paidMonths = new Set(

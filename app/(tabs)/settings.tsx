@@ -1,7 +1,7 @@
 /**
  * Profile / settings screen.
  * Shows the static profile header, three finance stats, account actions,
- * notification toggles, privacy link and logout.
+ * privacy link and logout.
  */
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -18,11 +18,10 @@ import {
   ListCard,
   Row,
   T,
-  Toggle,
 } from '../../components/mydebt-ui';
 import { apiGet, apiPost, Debt, DtiResult, User } from '../../constants/api';
-import { colors, formatRM, radius, setActiveCurrency } from '../../constants/mydebt';
-import { disableDebtReminders, sendTestNotification } from '../../constants/notifications';
+import { colors, formatRM, radius } from '../../constants/mydebt';
+import { sendTestNotification } from '../../constants/notifications';
 import { clearUser, getUser, setUser as setSessionUser } from '../../constants/session';
 
 function GroupLabel({ children }: { children: string }) {
@@ -43,8 +42,6 @@ function RowIcon({ name }: { name: keyof typeof Ionicons.glyphMap }) {
 
 export default function Settings() {
   const router = useRouter();
-  const [reminders, setReminders] = useState(true);
-  const [overdue, setOverdue] = useState(true);
   const [user, setUser] = useState<User | null>(getUser());
   const [income, setIncome] = useState<string | null>(null);
   const [expenses, setExpenses] = useState<string | null>(null);
@@ -52,7 +49,6 @@ export default function Settings() {
   const [activeCount, setActiveCount] = useState(0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [saving, setSaving] = useState(false);
   const [testingNotification, setTestingNotification] = useState(false);
   const [logoutVisible, setLogoutVisible] = useState(false);
 
@@ -65,19 +61,13 @@ export default function Settings() {
     }
 
     try {
-      const [settingsRes, profileRes, dtiRes, debtsRes] = await Promise.all([
-        apiPost<{ settings: Record<string, unknown> }>('/api/settings', { debtorID: current.debtorID }),
+      const [profileRes, dtiRes, debtsRes] = await Promise.all([
         apiPost<{ profile: User }>('/api/profile', { debtorID: current.debtorID }),
         apiGet<DtiResult>(`/api/dti?debtorID=${current.debtorID}`),
         apiGet<{ debts: Debt[] }>(`/api/debts?debtorID=${current.debtorID}`),
       ]);
 
-      const s = settingsRes.settings ?? {};
       const profile = profileRes.profile;
-      const nextCurrency = profile.currency || current.currency || 'MYR';
-
-      setReminders(!!s.notify_reminders);
-      setOverdue(!!s.notify_overdue);
       setIncome(profile.monthlyIncome);
       setExpenses(profile.monthlyExpenses);
       setActiveCount((debtsRes.debts ?? []).filter((d) => d.status === 'active').length);
@@ -94,10 +84,9 @@ export default function Settings() {
           : computedIncomeAfterExpenses
       );
 
-      const merged = { ...current, ...profile, currency: nextCurrency };
+      const merged = { ...current, ...profile };
       setUser(merged);
       setSessionUser(merged);
-      setActiveCurrency(nextCurrency);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong.');
     }
@@ -108,26 +97,6 @@ export default function Settings() {
       load();
     }, [load])
   );
-
-  /** Persists a notification preference and cancels schedules when disabled. */
-  const toggleNotify = async (field: 'notify_reminders' | 'notify_overdue', value: boolean) => {
-    const current = getUser();
-    if (!current) return;
-    setSaving(true);
-    setError('');
-    try {
-      await apiPost('/api/settings/update', { debtorID: current.debtorID, [field]: value });
-      if (field === 'notify_reminders') {
-        setReminders(value);
-        if (!value) void disableDebtReminders();
-      }
-      if (field === 'notify_overdue') setOverdue(value);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong.');
-    } finally {
-      setSaving(false);
-    }
-  };
 
   /** Sends a sample local notification (~5 seconds) for device testing. */
   const testNotification = async () => {
@@ -201,28 +170,6 @@ export default function Settings() {
       </View>
 
       <View style={styles.group}>
-        <GroupLabel>Notifications</GroupLabel>
-        <ListCard style={styles.listCard} pad={8}>
-          <Row>
-            <RowIcon name="notifications-outline" />
-            <View style={styles.rowText}>
-              <T style={styles.label}>Payment reminders</T>
-              <T style={styles.subLabel}>Remind me before each due date</T>
-            </View>
-            <Toggle value={reminders} onValueChange={(v) => void toggleNotify('notify_reminders', v)} />
-          </Row>
-          <Row>
-            <RowIcon name="alert-circle-outline" />
-            <View style={styles.rowText}>
-              <T style={styles.label}>Overdue alerts</T>
-              <T style={styles.subLabel}>Alert me when a payment is late</T>
-            </View>
-            <Toggle value={overdue} onValueChange={(v) => void toggleNotify('notify_overdue', v)} />
-          </Row>
-        </ListCard>
-      </View>
-
-      <View style={styles.group}>
         <GroupLabel>Privacy</GroupLabel>
         <ListCard style={styles.listCard} pad={8}>
           <Row onPress={() => router.push('/privacy-policy')}>
@@ -245,7 +192,6 @@ export default function Settings() {
         disabled={testingNotification}
       />
       {notice !== '' && <T style={styles.notice}>{notice}</T>}
-      {saving && <T style={{ color: colors.sage, fontSize: 13, marginTop: 12 }}>Saving…</T>}
       {error !== '' && <T style={{ color: colors.rust, fontSize: 13, marginTop: 12 }}>{error}</T>}
 
       <ConfirmDialog

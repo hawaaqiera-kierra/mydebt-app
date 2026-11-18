@@ -1,19 +1,17 @@
 /**
  * In-memory session store.
  *
- * The app keeps the logged-in user here so screens can read the debtor ID and
- * currency without passing props everywhere. It is intentionally not persisted:
+ * The app keeps the logged-in user here so screens can read the debtor ID
+ * without passing props everywhere. It is intentionally not persisted:
  * closing/reloading the app returns the user to the login screen.
  */
 import type { User } from './api';
-import { setActiveCurrency } from './mydebt';
 
 let currentUser: User | null = null;
 
-/** Stores the logged-in user and activates their currency. */
+/** Stores the logged-in user. */
 export const setUser = (u: User) => {
   currentUser = u;
-  setActiveCurrency(u.currency || 'MYR');
 };
 
 export const getUser = () => currentUser;

@@ -14,7 +14,7 @@ import {
   TabSwitch,
   T,
 } from '../components/mydebt-ui';
-import { apiGet, apiPost, Debt, PriorityResult } from '../constants/api';
+import { apiGet, Debt, PriorityResult } from '../constants/api';
 import { colors, formatRM, radius } from '../constants/mydebt';
 import { getUser } from '../constants/session';
 
@@ -38,7 +38,7 @@ export default function Priority() {
     try {
       const res = await apiGet<PriorityResult>(`/api/priority?debtorID=${user.debtorID}`);
       setPriority(res);
-      setMode(res.method === 'snowball' ? 1 : 0);
+      setMode(0);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong.');
     }
@@ -50,18 +50,8 @@ export default function Priority() {
     }, [load])
   );
 
-  const selectMode = async (next: number) => {
+  const selectMode = (next: number) => {
     setMode(next);
-    const user = getUser();
-    if (!user) return;
-    try {
-      await apiPost('/api/settings/update', {
-        debtorID: user.debtorID,
-        payoff_method: next === 1 ? 'snowball' : 'avalanche',
-      });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save your payoff method.');
-    }
   };
 
   const ordered: Debt[] = mode === 0 ? priority?.avalanche ?? [] : priority?.snowball ?? [];

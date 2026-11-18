@@ -10,8 +10,8 @@ import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog, DebtIcon, DebtTypePill, Stamp, T, useLightStatusBar } from '../../components/mydebt-ui';
-import { apiGet, apiPost, CalendarResult, DtiResult, Debt, PriorityResult, RemindersResult, ReportResult, User } from '../../constants/api';
-import { colors, dtiLevelFromValue, formatRM, radius, setActiveCurrency } from '../../constants/mydebt';
+import { apiGet, CalendarResult, DtiResult, Debt, PriorityResult, RemindersResult, ReportResult, User } from '../../constants/api';
+import { colors, dtiLevelFromValue, formatRM, radius } from '../../constants/mydebt';
 import { syncDebtReminders, monthKey } from '../../constants/notifications';
 import { hasUnseenReminders, reminderKey } from '../../constants/reminder-seen';
 import { getUser, isProfileComplete } from '../../constants/session';
@@ -72,23 +72,17 @@ export default function Dashboard() {
       return;
     }
     setUserState(current);
-    setActiveCurrency(current.currency || 'MYR');
     setGreeting(timeGreeting());
     setLoading(true);
     setError('');
     try {
       const now = new Date();
-      const [debtsRes, dtiRes, reportRes, settingsRes, remindersRes, calendarRes, priorityRes] = await Promise.all([
+      const [debtsRes, dtiRes, reportRes, remindersRes, calendarRes, priorityRes] = await Promise.all([
         apiGet<{ debts: Debt[] }>(`/api/debts?debtorID=${current.debtorID}`),
         apiGet<DtiResult>(`/api/dti?debtorID=${current.debtorID}`),
         apiGet<ReportResult>(`/api/report?debtorID=${current.debtorID}`),
-        apiPost<{ settings: { notify_reminders?: boolean; payoff_method?: string } }>('/api/settings', {
-          debtorID: current.debtorID,
-        }).catch(() => ({ settings: { notify_reminders: true } })),
         apiGet<RemindersResult>(`/api/reminders?debtorID=${current.debtorID}`).catch(() => ({
           reminders: [],
-          notify_reminders: true,
-          notify_overdue: true,
         })),
         apiGet<CalendarResult>(
           `/api/calendar?debtorID=${current.debtorID}&year=${now.getFullYear()}&month=${now.getMonth() + 1}`
@@ -103,7 +97,6 @@ export default function Dashboard() {
         apiGet<PriorityResult>(`/api/priority?debtorID=${current.debtorID}`).catch(() => ({
           avalanche: [],
           snowball: [],
-          method: 'avalanche' as const,
         })),
       ]);
       setDebts(debtsRes.debts ?? []);
@@ -117,7 +110,6 @@ export default function Dashboard() {
       setHasNewReminders(await hasUnseenReminders(current.debtorID, reminderKeys));
       void syncDebtReminders(
         debtsRes.debts ?? [],
-        settingsRes.settings?.notify_reminders !== false,
         reportRes.paymentHistory ?? []
       );
     } catch (e) {
@@ -167,10 +159,7 @@ export default function Dashboard() {
   }, [incomeAfterExpenses, loading]);
 
   const upcoming = [...unpaidThisMonth].sort((a, b) => Number(a.dueDate) - Number(b.dueDate)).slice(0, 3);
-  const priorityMethod = priority?.method === 'snowball' ? 'snowball' : 'avalanche';
-  const recommended = priority
-    ? (priorityMethod === 'snowball' ? priority.snowball : priority.avalanche)[0]
-    : undefined;
+  const recommended = priority?.avalanche?.[0];
   const profileReady = isProfileComplete(user);
 
   /** Add Debt is blocked until income and expenses are saved. */
@@ -353,11 +342,7 @@ export default function Dashboard() {
                       <View style={{ flex: 1 }}>
                         <T serif style={styles.priorityName}>{recommended.debtName}</T>
                         <T style={styles.priorityText}>
-                          {priorityMethod === 'snowball'
-                            ? `Snowball · Smallest balance at ${formatRM(
-                                Number(recommended.remainingAmount || 0)
-                              )} — clearing this first builds momentum`
-                            : `Avalanche · Highest interest at ${recommended.interestRate}% p.a. — clearing this first saves the most`}
+                          {`Avalanche · Highest interest at ${recommended.interestRate}% p.a. — clearing this first saves the most`}
                         </T>
                       </View>
                     </View>
