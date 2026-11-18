@@ -6,7 +6,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog, DebtIcon, DebtTypePill, Pill, Stamp, T, useLightStatusBar } from '../../components/mydebt-ui';
@@ -42,6 +42,17 @@ function currencyParts(value: number) {
     : { symbol: text.slice(0, space), amount: text.slice(space + 1) };
 }
 
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function dueDateThisMonth(dueDay: number, now = new Date()) {
+  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  return new Date(now.getFullYear(), now.getMonth(), Math.min(dueDay, lastDay));
+}
+
+function shortDate(date: Date) {
+  return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}`;
+}
+
 export default function Dashboard() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -58,13 +69,14 @@ export default function Dashboard() {
   const [dti, setDti] = useState<DtiResult | null>(null);
   const [report, setReport] = useState<ReportResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
   /**
    * Loads every dashboard data source in parallel, then refreshes the local
    * notification schedule. Runs on focus and when the app returns to foreground.
    */
-  const load = useCallback(async () => {
+  const load = useCallback(async (showLoading = true) => {
     const current = getUser();
     if (!current) {
       router.replace('/login');
@@ -72,7 +84,7 @@ export default function Dashboard() {
     }
     setUserState(current);
     setGreeting(timeGreeting());
-    setLoading(true);
+    if (showLoading) setLoading(true);
     setError('');
     try {
       const now = new Date();
@@ -124,6 +136,15 @@ export default function Dashboard() {
     }, [load])
   );
 
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load(false);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
+
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') load();
@@ -164,7 +185,18 @@ export default function Dashboard() {
     setFinancePromptVisible(true);
   }, [incomeAfterExpenses, loading]);
 
-  const upcoming = [...unpaidThisMonth].sort((a, b) => Number(a.dueDate) - Number(b.dueDate)).slice(0, 3);
+  const upcoming = [...unpaidThisMonth]
+    .sort((a, b) => {
+      const aOverdue = a.currentPaymentStatus === 'overdue' ? 0 : 1;
+      const bOverdue = b.currentPaymentStatus === 'overdue' ? 0 : 1;
+      return aOverdue - bOverdue || Number(a.dueDate) - Number(b.dueDate);
+    })
+    .slice(0, 3);
+  const overdueDebts = unpaidThisMonth.filter((debt) => debt.currentPaymentStatus === 'overdue');
+  const overdueTotal = overdueDebts.reduce(
+    (sum, debt) => sum + Number(debt.monthlyInstallment || 0),
+    0
+  );
   const recommended = priority?.avalanche?.[0];
   const profileReady = isProfileComplete(user);
 
@@ -189,7 +221,15 @@ export default function Dashboard() {
         decelerationRate="normal"
         overScrollMode="never"
         keyboardDismissMode="on-drag"
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={colors.forest}
+            colors={[colors.forest]}
+          />
+        }>
         <View style={[styles.hero, { paddingTop: insets.top + 18 }]}>
           <View pointerEvents="none" style={styles.heroCircleLarge} />
           <View pointerEvents="none" style={styles.heroCircleMedium} />
@@ -225,7 +265,36 @@ export default function Dashboard() {
         </View>
 
         <View style={styles.body}>
-          {error !== '' && <T style={styles.error}>{error}</T>}
+          {error !== '' && (
+            <View style={styles.errorBox}>
+              <Ionicons name="alert-circle-outline" size={16} color={colors.rust} />
+              <T style={styles.errorText}>{error}</T>
+              <Pressable onPress={() => void load()} accessibilityRole="button">
+                <T style={styles.retryText}>Retry</T>
+              </Pressable>
+            </View>
+          )}
+
+          {!loading && overdueDebts.length > 0 && (
+            <Pressable
+              style={styles.overdueBanner}
+              onPress={() => router.push('/payment-tracker')}
+              accessibilityRole="button"
+              accessibilityLabel="Review overdue payments">
+              <View style={styles.overdueIcon}>
+                <Ionicons name="alert-circle" size={20} color={colors.white} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T style={styles.overdueTitle}>
+                  {overdueDebts.length} overdue payment{overdueDebts.length === 1 ? '' : 's'}
+                </T>
+                <T style={styles.overdueText}>
+                  {formatRM(overdueTotal)} total. Pay now to avoid extra charges.
+                </T>
+              </View>
+              <Ionicons name="chevron-forward" size={17} color={colors.rust} />
+            </Pressable>
+          )}
 
           <View style={styles.statRow}>
             <View style={[styles.dtiCard, { backgroundColor: dtiBg }]}>
@@ -293,14 +362,32 @@ export default function Dashboard() {
             <>
               <View style={styles.sectionHeader}>
                 <T serif style={styles.sectionTitle}>Upcoming payments</T>
+                <Pressable
+                  onPress={() => router.push('/payment-tracker')}
+                  accessibilityRole="button"
+                  accessibilityLabel="View all payments">
+                  <T style={styles.sectionLink}>View all</T>
+                </Pressable>
               </View>
               <View style={styles.upcomingCard}>
                 {upcoming.length === 0 ? (
-                  <T style={styles.emptyText}>
-                    {active.length === 0
-                      ? 'No active debts yet. Add your first one!'
-                      : 'All payments are up to date this month.'}
-                  </T>
+                  <View style={styles.emptyState}>
+                    <View style={styles.emptyIcon}>
+                      <Ionicons
+                        name={active.length === 0 ? 'wallet-outline' : 'checkmark'}
+                        size={20}
+                        color={colors.forest}
+                      />
+                    </View>
+                    <T style={styles.emptyTitle}>
+                      {active.length === 0 ? 'No active debts yet' : 'All caught up'}
+                    </T>
+                    <T style={styles.emptyText}>
+                      {active.length === 0
+                        ? 'Add your first debt from the Debts tab to start tracking payments.'
+                        : 'All payments are up to date this month.'}
+                    </T>
+                  </View>
                 ) : (
                   upcoming.map((debt, index) => {
                     return (
@@ -313,7 +400,9 @@ export default function Dashboard() {
                           <T style={styles.rowName}>{debt.debtName}</T>
                           <View style={styles.rowMeta}>
                             <DebtTypePill debtType={debt.debtType} />
-                            <T style={styles.rowDue}>Due day {debt.dueDate}</T>
+                            <T style={styles.rowDue}>
+                              {shortDate(dueDateThisMonth(Number(debt.dueDate)))}
+                            </T>
                             {debt.currentPaymentStatus === 'pending' && (
                               <Pill tone="amber" style={styles.statusPill}>
                                 Pending
@@ -508,7 +597,39 @@ const styles = StyleSheet.create({
   },
   dueAmount: { fontSize: 24, fontWeight: '600', color: HOME.ink, letterSpacing: -0.4 },
   body: { paddingHorizontal: 16, paddingTop: 16 },
-  error: { color: colors.rust, fontSize: 13, lineHeight: 18, marginBottom: 12 },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.rustPale,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+  },
+  errorText: { flex: 1, color: colors.rust, fontSize: 12, lineHeight: 17 },
+  retryText: { color: colors.rust, fontSize: 12, fontWeight: '700' },
+  overdueBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.rustPale,
+    borderWidth: 1,
+    borderColor: 'rgba(153,58,32,0.25)',
+    borderRadius: 20,
+    padding: 12,
+    marginBottom: 14,
+  },
+  overdueIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.rust,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  overdueTitle: { fontSize: 13, fontWeight: '700', color: colors.rust },
+  overdueText: { fontSize: 11, color: colors.inkSoft, lineHeight: 16, marginTop: 2 },
   statRow: { flexDirection: 'row', gap: 10 },
   dtiCard: { flex: 1.12, borderRadius: 24, padding: 16, minHeight: 132 },
   dtiHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
@@ -589,7 +710,15 @@ const styles = StyleSheet.create({
   profileTitle: { fontSize: 13, fontWeight: '700', color: colors.ink, marginBottom: 2 },
   profileText: { fontSize: 11, color: colors.inkSoft, lineHeight: 15 },
   loading: { color: colors.sage, fontSize: 13, marginTop: 24 },
-  sectionHeader: { marginTop: 24, marginBottom: 12 },
+  sectionHeader: {
+    marginTop: 24,
+    marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  sectionLink: { fontSize: 11, fontWeight: '700', color: colors.forest },
   sectionTitle: {
     fontSize: 22,
     fontWeight: '600',
@@ -615,7 +744,24 @@ const styles = StyleSheet.create({
   rowDue: { fontSize: 10, color: colors.sage },
   statusPill: { paddingHorizontal: 7, paddingVertical: 2 },
   rowAmount: { fontSize: 13, fontWeight: '700', color: colors.ink },
-  emptyText: { fontSize: 12, color: colors.sage, lineHeight: 17, paddingVertical: 16 },
+  emptyState: { alignItems: 'center', paddingVertical: 18, gap: 5 },
+  emptyIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: colors.forestPale,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 3,
+  },
+  emptyTitle: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  emptyText: {
+    fontSize: 11,
+    color: colors.sage,
+    lineHeight: 16,
+    textAlign: 'center',
+    paddingHorizontal: 20,
+  },
   priorityCard: {
     backgroundColor: HOME.lavender,
     borderRadius: 24,
