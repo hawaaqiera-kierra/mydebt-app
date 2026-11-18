@@ -300,10 +300,7 @@ export default function PaymentTracker() {
                 )}
 
                 {alreadyPaid ? (
-                  <>
-                    <Button label="Paid" style={{ marginTop: 10 }} disabled />
-                    <T style={styles.paidNote}>Available again next month.</T>
-                  </>
+                  <T style={styles.paidNote}>Paid this month. Available again next month.</T>
                 ) : canLog ? (
                   <Button
                     label={saving ? 'Logging…' : 'Log payment'}
