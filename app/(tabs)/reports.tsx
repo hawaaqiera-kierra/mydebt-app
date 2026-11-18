@@ -98,6 +98,7 @@ export default function Reports() {
         const year = date.getFullYear();
         const month = date.getMonth();
         const amount = history.reduce((sum, payment) => {
+          if (!payment.paymentDate) return sum;
           const paid = new Date(payment.paymentDate);
           return paid.getFullYear() === year && paid.getMonth() === month
             ? sum + Number(payment.amount || 0)
@@ -113,6 +114,7 @@ export default function Reports() {
       const yearly: ChartBar[] = Array.from({ length: 5 }, (_, index) => {
         const year = now.getFullYear() - (4 - index);
         const amount = history.reduce((sum, payment) => {
+          if (!payment.paymentDate) return sum;
           const paid = new Date(payment.paymentDate);
           return paid.getFullYear() === year ? sum + Number(payment.amount || 0) : sum;
         }, 0);
@@ -131,6 +133,7 @@ export default function Reports() {
       const paidCurrentMonth = new Set(
         history
           .filter((payment) => {
+            if (!payment.paymentDate) return false;
             const date = new Date(payment.paymentDate);
             return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
           })

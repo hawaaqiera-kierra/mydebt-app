@@ -225,6 +225,7 @@ export default function DebtView() {
   const completedHistory = history.filter((payment) => payment.paymentStatus === 'completed');
   const paidOffDate = isPaid
     ? completedHistory.reduce<string | null>((latest, payment) => {
+        if (!payment.paymentDate) return latest;
         if (!latest) return payment.paymentDate;
         return new Date(payment.paymentDate) > new Date(latest) ? payment.paymentDate : latest;
       }, null)
@@ -397,11 +398,15 @@ export default function DebtView() {
                 const icon = status === 'completed' ? 'checkmark' : status === 'overdue' ? 'alert-circle' : 'time';
                 const tone = status === 'completed' ? 'forest' : status === 'overdue' ? 'rust' : 'amber';
                 const label = status === 'completed' ? 'Paid' : status === 'overdue' ? 'Overdue' : 'Pending';
+                const dateLabel =
+                  status === 'completed'
+                    ? formatDate(payment.paymentDate)
+                    : `Due ${formatDate(payment.scheduledDate)}`;
                 return (
                   <Row key={payment.paymentID}>
                     <IconBox name={icon} tone={tone} size={34} />
                     <View style={{ flex: 1 }}>
-                      <T style={styles.historyDate}>{formatDate(payment.paymentDate)}</T>
+                      <T style={styles.historyDate}>{dateLabel}</T>
                       <T style={styles.historyMeta}>{label}</T>
                     </View>
                     <T mono style={styles.historyAmount}>

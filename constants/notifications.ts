@@ -262,10 +262,12 @@ export async function syncDebtReminders(debts: Debt[], paymentHistory: Payment[]
     if (!(await ensurePermission())) return 0;
 
     const paidMonths = new Set(
-      paymentHistory.map((payment) => {
-        const date = new Date(payment.paymentDate);
-        return `${payment.debtID}-${monthKey(date)}`;
-      })
+      paymentHistory
+        .filter((payment) => payment.paymentDate)
+        .map((payment) => {
+          const date = new Date(payment.paymentDate as string);
+          return `${payment.debtID}-${monthKey(date)}`;
+        })
     );
 
     const now = new Date();
