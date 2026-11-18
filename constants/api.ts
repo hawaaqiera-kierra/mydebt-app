@@ -111,6 +111,12 @@ export type Debt = {
   penalty?: string | null; // Human-readable consequence from backend policy
   institutionName?: string | null; // PTPTN only
   studyLevel?: string | null; // PTPTN only
+  studyEndDate?: string | null; // PTPTN only
+  freeOption?: {
+    eligible: boolean;
+    deadline: string | null;
+    label: string;
+  };
   created_at?: string; // used for sorting and report projections
   latePreview?: LatePreview;
 };

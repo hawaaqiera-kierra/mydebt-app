@@ -88,7 +88,7 @@ When testing on a phone, the phone and PC must be on the same Wi-Fi.
 
 `debts` stores only the shared debt columns. The type-specific fields live in:
 
-- `debt_ptptn` — `institutionName`, `studyLevel`
+- `debt_ptptn` — `institutionName`, `studyLevel`, `studyEndDate`
 - `debt_bnpl` — `bnplType`, `lateCharge`
 
 `debts.penalty` is the shared human-readable consequence for both PTPTN and
@@ -100,6 +100,12 @@ by the backend from `DEBT_POLICIES`:
 
 The backend uses the stored `lateCharge` for flat-fee providers; GrabPayLater
 uses its percentage rates.
+
+Installment durations and free options are backend policy, not database flags:
+PTPTN 60–240 months (5–20 years), SPayLater 1–48 months, Atome 3/6/9/12 months,
+GrabPayLater 4/8/12 months. Free options are derived from the provider + chosen
+duration; PTPTN also uses `studyEndDate` to show the 12-month full-ujrah-waiver
+window.
 
 `debtType` and `bnplProvider` are **not columns in `debts`**. The API reads them
 from the `debt_details` view, which joins the two subtype tables. Each subtype

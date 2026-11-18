@@ -113,6 +113,15 @@ function ordinalSuffix(n: number) {
   return v >= 11 && v <= 13 ? 'th' : s[Math.min(v % 10, 3)];
 }
 
+function localDateLabel(value?: string | null) {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 function latePolicy(debt: Debt) {
   if (debt.debtType === 'PTPTN') {
     return ['Your CCRIS record will be affected if you pay late.'];
@@ -300,7 +309,11 @@ export default function DebtView() {
             </Row>
             <Row>
               <T style={styles.label}>Duration</T>
-              <T mono style={styles.value}>{debt.installmentDuration} months</T>
+              <T mono style={styles.value}>
+                {debt.debtType === 'PTPTN'
+                  ? `${debt.installmentDuration} months (${debt.installmentDuration / 12} years)`
+                  : `${debt.installmentDuration} months`}
+              </T>
             </Row>
             <Row>
               <T style={styles.label}>Reminder</T>
@@ -314,10 +327,26 @@ export default function DebtView() {
                 </Row>
                 <Row>
                   <T style={styles.label}>Study level</T>
-                  <T mono style={styles.value}>{debt.studyLevel || '—'}</T>
+                  <T mono style={styles.value}>{debt.studyLevel || '-'}</T>
                 </Row>
+                <Row>
+                  <T style={styles.label}>Study end date</T>
+                  <T mono style={styles.value}>{localDateLabel(debt.studyEndDate)}</T>
+                </Row>
+                {debt.freeOption?.label ? (
+                  <Row>
+                    <T style={styles.label}>Ujrah waiver</T>
+                    <T mono style={styles.value}>{debt.freeOption.label}</T>
+                  </Row>
+                ) : null}
               </>
             )}
+            {debt.debtType !== 'PTPTN' && debt.freeOption?.label ? (
+              <Row>
+                <T style={styles.label}>Free option</T>
+                <T mono style={styles.value}>{debt.freeOption.label}</T>
+              </Row>
+            ) : null}
             <Row>
               <T style={styles.label}>Notes</T>
               <T style={[styles.value, { flexShrink: 1, textAlign: 'right' }]}>{debt.notes || '—'}</T>

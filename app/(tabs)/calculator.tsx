@@ -8,14 +8,20 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
-import { AppScreen, Button, Card, Eyebrow, Field, SectionTitle, T } from '../../components/mydebt-ui';
+import { AppScreen, Button, Card, Eyebrow, Field, SectionTitle, SelectField, T } from '../../components/mydebt-ui';
 import { apiGet } from '../../constants/api';
 import { colors, dtiColor, dtiLevelFromValue, formatRM, radius } from '../../constants/mydebt';
 import { getUser } from '../../constants/session';
 
 type DebtPolicies = {
-  ptptn: { annualRate: number };
-  bnplProviders: { name: string; annualRate: number }[];
+  ptptn: { annualRate: number; durationOptions: number[]; freeOptionLabel?: string };
+  bnplProviders: {
+    name: string;
+    annualRate: number;
+    durationOptions: number[];
+    freeDurations?: number[];
+    freeOptionLabel?: string;
+  }[];
 };
 
 type CalculatorResult = {
@@ -43,7 +49,7 @@ type CalculatorResult = {
 };
 
 const BNPL_PROVIDERS = ['SPayLater', 'Atome', 'GrabPayLater'];
-const DURATIONS = ['3', '6', '9', '12', '18', '24', '36', '48', '60'];
+const FALLBACK_BNPL_DURATIONS = Array.from({ length: 48 }, (_, index) => index + 1);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function formatMonth(value: string | null) {
@@ -106,10 +112,39 @@ export default function Calculator() {
 
   const inputKey = `${debtType}|${bnplProvider}|${parseAmount(principal)}|${duration}`;
 
+  const durationOptions = useMemo(() => {
+    if (!policies) return FALLBACK_BNPL_DURATIONS;
+    if (debtType === 'PTPTN') return policies.ptptn.durationOptions;
+    return policies.bnplProviders.find((p) => p.name === bnplProvider)?.durationOptions ?? FALLBACK_BNPL_DURATIONS;
+  }, [policies, debtType, bnplProvider]);
+
+  const durationLabels = useMemo(
+    () => durationOptions.map((months) => (debtType === 'PTPTN'
+      ? `${months} months (${months / 12} ${months / 12 === 1 ? 'year' : 'years'})`
+      : `${months} ${months === 1 ? 'month' : 'months'}`)),
+    [durationOptions, debtType]
+  );
+
+  useEffect(() => {
+    if (!durationOptions.length) return;
+    if (!durationOptions.includes(Number(duration))) {
+      setDuration(String(durationOptions.includes(12) ? 12 : durationOptions[0]));
+    }
+  }, [durationOptions, duration]);
+
   const autoRate = useMemo(() => {
     if (!policies) return null;
     if (debtType === 'PTPTN') return policies.ptptn.annualRate;
-    return policies.bnplProviders.find((p) => p.name === bnplProvider)?.annualRate ?? null;
+    const provider = policies.bnplProviders.find((p) => p.name === bnplProvider);
+    if (!provider) return null;
+    if (provider.freeDurations?.includes(Number(duration))) return 0;
+    return provider.annualRate;
+  }, [policies, debtType, bnplProvider, duration]);
+
+  const freeOptionLabel = useMemo(() => {
+    if (!policies) return '';
+    if (debtType === 'PTPTN') return policies.ptptn.freeOptionLabel ?? '';
+    return policies.bnplProviders.find((p) => p.name === bnplProvider)?.freeOptionLabel ?? '';
   }, [policies, debtType, bnplProvider]);
 
   const estimated = useMemo(() => {
@@ -281,22 +316,17 @@ export default function Calculator() {
         style={{ marginTop: 16 }}
       />
 
-      <T style={styles.inputLabel}>Duration (months)</T>
-      <View style={styles.chipWrap}>
-        {DURATIONS.map((option) => {
-          const active = duration === option;
-          return (
-            <Pressable
-              key={option}
-              onPress={() => setDuration(option)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              style={[styles.chip, active && styles.chipActive]}>
-              <T style={[styles.chipText, active && styles.chipTextActive]}>{option} mo</T>
-            </Pressable>
-          );
-        })}
-      </View>
+      <SelectField
+        label={debtType === 'PTPTN' ? 'Installment duration (months / years)' : 'Installment duration (months)'}
+        options={durationLabels}
+        value={debtType === 'PTPTN'
+          ? `${Number(duration)} months (${Number(duration) / 12} ${Number(duration) / 12 === 1 ? 'year' : 'years'})`
+          : `${Number(duration)} ${Number(duration) === 1 ? 'month' : 'months'}`}
+        onChange={(label) => {
+          const months = Number(label.split(' ')[0]);
+          if (Number.isInteger(months)) setDuration(String(months));
+        }}
+      />
 
       <View style={styles.rateNote}>
         <View style={styles.rateIcon}>
@@ -306,6 +336,9 @@ export default function Calculator() {
           Rate set by the system: {autoRate === null ? 'loading…' : `${autoRate}% p.a.`}
         </T>
       </View>
+      {freeOptionLabel !== '' && (
+        <T style={styles.rateHint}>Free option: {freeOptionLabel}</T>
+      )}
 
       {estimated && (
         <Card style={styles.estimateCard}>

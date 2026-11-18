@@ -26,19 +26,38 @@ import { colors, formatRM, radius } from '../constants/mydebt';
 import { getUser } from '../constants/session';
 
 type DebtPolicies = {
-  ptptn: { annualRate: number; latePenalty: number };
-  bnplProviders: { name: string; annualRate: number; latePenalty: number }[];
+  ptptn: {
+    annualRate: number;
+    durationOptions: number[];
+    freeOptionLabel?: string;
+  };
+  bnplProviders: {
+    name: string;
+    annualRate: number;
+    durationOptions: number[];
+    freeDurations?: number[];
+    freeOptionLabel?: string;
+  }[];
 };
 
 const DEBT_TYPES = ['PTPTN', 'BNPL'];
 const BNPL_PROVIDERS = ['SPayLater', 'Atome', 'GrabPayLater'];
 const STUDY_LEVELS = ['Diploma', 'Bachelor', 'Master', 'PhD'];
-const DURATIONS = ['3', '6', '9', '12', '18', '24', '36', '48', '60'];
+const FALLBACK_BNPL_DURATIONS = Array.from({ length: 48 }, (_, index) => index + 1);
+const PTPTN_DURATIONS = Array.from({ length: 16 }, (_, index) => (index + 5) * 12);
 const REMINDER_OPTIONS = ['3 days before', '7 days before', 'Custom'];
 const CUSTOM_REMINDER_OPTIONS = Array.from(
   { length: 14 },
   (_, index) => `${index + 1} day${index === 0 ? '' : 's'} before`
 );
+
+function formatDurationLabel(months: number, debtType: string) {
+  if (debtType === 'PTPTN') {
+    const years = months / 12;
+    return `${months} months (${years} ${years === 1 ? 'year' : 'years'})`;
+  }
+  return `${months} ${months === 1 ? 'month' : 'months'}`;
+}
 
 function customReminderLabel(days: number) {
   const value = Math.min(14, Math.max(1, Math.round(days) || 14));
@@ -137,6 +156,7 @@ export default function DebtForm() {
   const [startDate, setStartDate] = useState(todayString());
   const [institutionName, setInstitutionName] = useState('');
   const [studyLevel, setStudyLevel] = useState('Bachelor');
+  const [studyEndDate, setStudyEndDate] = useState('');
   const [policies, setPolicies] = useState<DebtPolicies | null>(null);
   const [profileReady, setProfileReady] = useState(!!debtId);
   const [profilePromptVisible, setProfilePromptVisible] = useState(false);
@@ -187,17 +207,57 @@ export default function DebtForm() {
           setStartDate(toDateInput(debt.startDate) || todayString());
           setInstitutionName(debt.institutionName ?? '');
           setStudyLevel(debt.studyLevel ?? 'Bachelor');
+          setStudyEndDate(toDateInput(debt.studyEndDate) || '');
         })
         .catch((e) => setError(e instanceof Error ? e.message : 'Something went wrong.'));
     }
   }, [debtId, router]);
 
+  /** Installment durations are determined by the backend policy. */
+  const durationOptions = useMemo(() => {
+    if (!policies) {
+      if (type === 'PTPTN') return PTPTN_DURATIONS;
+      return FALLBACK_BNPL_DURATIONS;
+    }
+    if (type === 'PTPTN') return policies.ptptn.durationOptions;
+    const provider = policies.bnplProviders.find((item) => item.name === bnplProvider);
+    return provider?.durationOptions ?? FALLBACK_BNPL_DURATIONS;
+  }, [policies, type, bnplProvider]);
+
+  const durationLabels = useMemo(
+    () => durationOptions.map((months) => formatDurationLabel(months, type)),
+    [durationOptions, type]
+  );
+
+  useEffect(() => {
+    if (!durationOptions.length) return;
+    if (!durationOptions.includes(Number(duration))) {
+      setDuration(String(durationOptions.includes(12) ? 12 : durationOptions[0]));
+    }
+  }, [durationOptions, duration]);
+
   /** Rate comes from the backend policy; the form never lets the user type it. */
   const autoRate = useMemo(() => {
     if (!policies) return null;
     if (type === 'PTPTN') return policies.ptptn.annualRate;
-    return policies.bnplProviders.find((p) => p.name === bnplProvider)?.annualRate ?? null;
+    const provider = policies.bnplProviders.find((p) => p.name === bnplProvider);
+    if (!provider) return null;
+    if (provider.freeDurations?.includes(Number(duration))) return 0;
+    return provider.annualRate;
+  }, [policies, type, bnplProvider, duration]);
+
+  const policyFreeOption = useMemo(() => {
+    if (!policies) return '';
+    if (type === 'PTPTN') return policies.ptptn.freeOptionLabel ?? '';
+    return policies.bnplProviders.find((p) => p.name === bnplProvider)?.freeOptionLabel ?? '';
   }, [policies, type, bnplProvider]);
+
+  const waiverDeadline = useMemo(() => {
+    if (type !== 'PTPTN' || !studyEndDate) return null;
+    const end = parseDateInput(studyEndDate);
+    if (!end) return null;
+    return formatLongDate(new Date(end.getFullYear(), end.getMonth() + 12, end.getDate()));
+  }, [type, studyEndDate]);
 
   /** Estimated total/monthly payment for the summary card. */
   const expectedPayment = useMemo(() => {
@@ -249,6 +309,10 @@ export default function DebtForm() {
         setError('Please enter the institution name for PTPTN.');
         return;
       }
+      if (type === 'PTPTN' && !studyEndDate) {
+        setError('Please enter your PTPTN study end date.');
+        return;
+      }
 
       setSaving(true);
       setError('');
@@ -258,7 +322,7 @@ export default function DebtForm() {
           reminderDaysBefore: editReminderDays,
           notes: notes.trim() || null,
           ...(type === 'PTPTN'
-            ? { institutionName: institutionName.trim(), studyLevel }
+            ? { institutionName: institutionName.trim(), studyLevel, studyEndDate }
             : {}),
         });
         showSuccess('Debt Successfully Updated');
@@ -337,6 +401,10 @@ export default function DebtForm() {
       setError('Please enter the institution name for PTPTN.');
       return;
     }
+    if (type === 'PTPTN' && !studyEndDate) {
+      setError('Please enter your PTPTN study end date.');
+      return;
+    }
 
     setSaving(true);
     setError('');
@@ -348,6 +416,7 @@ export default function DebtForm() {
         bnplType: type === 'BNPL' ? bnplProvider : null,
         institutionName: type === 'PTPTN' ? institutionName.trim() : null,
         studyLevel: type === 'PTPTN' ? studyLevel : null,
+        studyEndDate: type === 'PTPTN' ? studyEndDate : null,
         principalAmount: principalNum,
         monthlyInstallment: monthlyNum,
         startDate: startDate || todayString(),
@@ -414,8 +483,14 @@ export default function DebtForm() {
             </Row>
             <Row>
               <T style={styles.readLabel}>Duration</T>
-              <T mono style={styles.readValue}>{duration} months</T>
+              <T mono style={styles.readValue}>{formatDurationLabel(Number(duration), type)}</T>
             </Row>
+            {type === 'PTPTN' && (
+              <Row>
+                <T style={styles.readLabel}>Study end date</T>
+                <T mono style={styles.readValue}>{studyEndDate || '—'}</T>
+              </Row>
+            )}
           </ListCard>
 
           <SectionTitle>Update details</SectionTitle>
@@ -453,6 +528,12 @@ export default function DebtForm() {
                 onChangeText={setInstitutionName}
               />
               <SelectField label="Study level" options={STUDY_LEVELS} value={studyLevel} onChange={setStudyLevel} />
+              <DateField
+                label="Study end date"
+                value={studyEndDate}
+                onChange={setStudyEndDate}
+                maxDate={new Date()}
+              />
             </>
           )}
 
@@ -491,12 +572,24 @@ export default function DebtForm() {
             onChangeText={setInstitutionName}
           />
           <SelectField label="Study level" options={STUDY_LEVELS} value={studyLevel} onChange={setStudyLevel} />
+          <DateField
+            label="Study end date"
+            value={studyEndDate}
+            onChange={setStudyEndDate}
+            maxDate={new Date()}
+          />
         </>
       )}
 
       <T style={{ fontSize: 12, color: colors.forest, marginTop: -4, marginBottom: 16 }}>
         Rate applied automatically by the system: {autoRate === null ? 'loading…' : `${autoRate}% p.a.`}
       </T>
+      {policyFreeOption !== '' && (
+        <T style={styles.freeOption}>
+          Free option: {policyFreeOption}
+          {type === 'PTPTN' && waiverDeadline ? ` (waiver deadline ${waiverDeadline})` : ''}
+        </T>
+      )}
 
       <FieldRow>
         <Field
@@ -525,7 +618,15 @@ export default function DebtForm() {
       )}
 
       <FieldRow>
-        <SelectField label="Duration (months)" options={DURATIONS} value={duration} onChange={setDuration} />
+        <SelectField
+          label={type === 'PTPTN' ? 'Installment duration (months / years)' : 'Installment duration (months)'}
+          options={durationLabels}
+          value={formatDurationLabel(Number(duration), type)}
+          onChange={(label) => {
+            const months = Number(label.split(' ')[0]);
+            if (Number.isInteger(months)) setDuration(String(months));
+          }}
+        />
         <SelectField
           label="Reminder"
           options={REMINDER_OPTIONS}
@@ -608,6 +709,7 @@ export default function DebtForm() {
 
 const styles = StyleSheet.create({
   hint: { fontSize: 12, color: colors.forest, lineHeight: 17, marginTop: -6, marginBottom: 14 },
+  freeOption: { fontSize: 12, color: colors.inkSoft, lineHeight: 17, marginTop: -6, marginBottom: 14 },
   reminderHint: { fontSize: 11, color: colors.sage, lineHeight: 16, marginTop: -6, marginBottom: 14 },
   readLabel: { flex: 1, fontSize: 13, color: colors.inkSoft },
   readValue: { fontSize: 13, fontWeight: '600', color: colors.ink },
