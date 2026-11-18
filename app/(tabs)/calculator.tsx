@@ -324,10 +324,10 @@ export default function Calculator() {
             label="Study end date"
             value={studyEndDate}
             onChange={setStudyEndDate}
-            maxDate={new Date()}
+            minDate={new Date()}
           />
           <T style={styles.timingText}>
-            MyDebt will check the 12-month ujrah waiver window and suggest timing from this date.
+            Choose today or a future date. MyDebt will check the 12-month ujrah waiver window and suggest timing from this date.
           </T>
         </View>
       )}

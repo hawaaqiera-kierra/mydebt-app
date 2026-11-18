@@ -127,7 +127,7 @@ export type Payment = {
   amount: string;
   paymentDate: string;
   paymentTime: string;
-  paymentStatus: string;
+  paymentStatus: 'completed' | 'pending' | 'overdue';
   debtName?: string;
   baseAmount?: number;
   lateFee?: number;

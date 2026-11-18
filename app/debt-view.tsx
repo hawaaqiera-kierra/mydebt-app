@@ -222,13 +222,14 @@ export default function DebtView() {
 
   const cancelDebt = () => setCancelVisible(true);
   const isPaid = debt?.status === 'paid';
+  const completedHistory = history.filter((payment) => payment.paymentStatus === 'completed');
   const paidOffDate = isPaid
-    ? history.reduce<string | null>((latest, payment) => {
+    ? completedHistory.reduce<string | null>((latest, payment) => {
         if (!latest) return payment.paymentDate;
         return new Date(payment.paymentDate) > new Date(latest) ? payment.paymentDate : latest;
       }, null)
     : null;
-  const estimatedPayoff = debt && debt.status === 'active' ? estimatedPayoffDate(debt, history) : null;
+  const estimatedPayoff = debt && debt.status === 'active' ? estimatedPayoffDate(debt, completedHistory) : null;
 
   return (
     <AppScreen title="Debt details">
@@ -391,20 +392,24 @@ export default function DebtView() {
             {history.length === 0 ? (
               <T style={styles.historyEmpty}>No payments logged yet.</T>
             ) : (
-              history.map((payment) => (
-                <Row key={payment.paymentID}>
-                  <IconBox name="checkmark" tone="forest" size={34} />
-                  <View style={{ flex: 1 }}>
-                    <T style={styles.historyDate}>{formatDate(payment.paymentDate)}</T>
-                    <T style={styles.historyMeta}>
-                      {payment.paymentStatus === 'completed' ? 'Paid' : payment.paymentStatus}
+              history.map((payment) => {
+                const status = payment.paymentStatus === 'completed' ? 'completed' : payment.paymentStatus;
+                const icon = status === 'completed' ? 'checkmark' : status === 'overdue' ? 'alert-circle' : 'time';
+                const tone = status === 'completed' ? 'forest' : status === 'overdue' ? 'rust' : 'amber';
+                const label = status === 'completed' ? 'Paid' : status === 'overdue' ? 'Overdue' : 'Pending';
+                return (
+                  <Row key={payment.paymentID}>
+                    <IconBox name={icon} tone={tone} size={34} />
+                    <View style={{ flex: 1 }}>
+                      <T style={styles.historyDate}>{formatDate(payment.paymentDate)}</T>
+                      <T style={styles.historyMeta}>{label}</T>
+                    </View>
+                    <T mono style={styles.historyAmount}>
+                      {formatRM(Number(payment.amount))}
                     </T>
-                  </View>
-                  <T mono style={styles.historyAmount}>
-                    {formatRM(Number(payment.amount))}
-                  </T>
-                </Row>
-              ))
+                  </Row>
+                );
+              })
             )}
           </ListCard>
 

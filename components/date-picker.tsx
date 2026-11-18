@@ -54,14 +54,20 @@ export function DateField({
   value,
   onChange,
   maxDate,
+  minDate,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   maxDate?: Date;
+  minDate?: Date;
 }) {
   const [open, setOpen] = useState(false);
-  const selected = value ? parseDate(value) : new Date();
+  const rawSelected = value ? parseDate(value) : new Date();
+  const selected =
+    minDate && rawSelected < new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate())
+      ? new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate())
+      : rawSelected;
   const [cursor, setCursor] = useState(() => new Date(selected.getFullYear(), selected.getMonth(), 1));
 
   const cells = useMemo(() => {
@@ -81,6 +87,11 @@ export function DateField({
   const maxMonth = maxDate
     ? new Date(maxDate.getFullYear(), maxDate.getMonth(), 1)
     : null;
+  const minKey = minDate ? formatDate(minDate) : null;
+  const minMonth = minDate
+    ? new Date(minDate.getFullYear(), minDate.getMonth(), 1)
+    : null;
+  const canGoPrev = !minMonth || cursor > minMonth;
   const canGoNext = !maxMonth || cursor < maxMonth;
 
   return (
@@ -88,7 +99,11 @@ export function DateField({
       <PickerField label={label} text={value || 'Select date'} onPress={() => setOpen(true)} />
       <Sheet visible={open} onClose={() => setOpen(false)}>
         <View style={styles.monthRow}>
-          <Pressable style={styles.arrow} onPress={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}>
+          <Pressable
+            disabled={!canGoPrev}
+            style={[styles.arrow, !canGoPrev && { opacity: 0.3 }]}
+            onPress={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}
+          >
             <T style={styles.arrowText}>‹</T>
           </Pressable>
           <T serif style={styles.monthTitle}>
@@ -116,7 +131,9 @@ export function DateField({
               : '';
             const isSelected = dateValue !== '' && dateValue === value;
             const isToday = dateValue === today;
-            const isDisabled = dateValue !== '' && maxKey !== null && dateValue > maxKey;
+            const isDisabled =
+              dateValue !== '' &&
+              ((maxKey !== null && dateValue > maxKey) || (minKey !== null && dateValue < minKey));
             return (
               <View key={i} style={styles.cell}>
                 {day ? (
