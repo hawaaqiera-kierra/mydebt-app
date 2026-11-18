@@ -17,6 +17,7 @@ import { formatRM } from './mydebt';
 // Android notification channels.
 export const REMINDER_CHANNEL = 'debt-reminders';
 export const CODE_CHANNEL = 'account-codes';
+export const REMINDER_TITLE = 'MyDebt Payment Reminder';
 
 // Bump this when reminder copy/scheduling changes. Old schedules without the
 // current version are removed on app start (see clearOldDebtReminders).
@@ -124,7 +125,7 @@ export async function sendTestNotification() {
 
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: 'MyDebt Payment Reminder',
+      title: REMINDER_TITLE,
       body: "We'll give you a friendly nudge before each payment so you can pay comfortably and on time.",
       data: { url: '/home' },
       sound: 'default',
@@ -197,7 +198,7 @@ export async function clearOldDebtReminders() {
       const isDebtReminder =
         data?.debtID !== undefined ||
         data?.dueMonth !== undefined ||
-        item.content.title === 'MyDebt Payment Reminder';
+        item.content.title === REMINDER_TITLE;
       const isCurrentSchedule = data?.scheduleVersion === REMINDER_SCHEDULE_VERSION;
       if (isDebtReminder && !isCurrentSchedule) {
         await Notifications.cancelScheduledNotificationAsync(item.identifier);
@@ -232,17 +233,21 @@ type Candidate = {
   dueMonth: string;
 };
 
-/** Human-language body for a before/due/overdue reminder. */
-function reminderBody(item: Candidate) {
-  const date = formatDate(item.due);
+/** Human-language body for a before/due/overdue reminder. Shared by notifications and the inbox. */
+export function buildReminderMessage(
+  debt: Debt,
+  due: Date,
+  kind: 'before' | 'due' | 'overdue'
+) {
+  const date = formatDate(due);
 
-  if (item.kind === 'overdue') {
-    return overdueMessage(item.debt, item.due);
+  if (kind === 'overdue') {
+    return overdueMessage(debt, due);
   }
-  if (item.kind === 'due') {
-    return `${item.debt.debtName} is due today (${date}). Pay today and keep your plan on track. You can do it!`;
+  if (kind === 'due') {
+    return `${debt.debtName} is due today (${date}). Pay today and keep your plan on track. You can do it!`;
   }
-  return `${item.debt.debtName} is due on ${date}. Paying a little early keeps things stress-free. You've got this!`;
+  return `${debt.debtName} is due on ${date}. Paying a little early keeps things stress-free. You've got this!`;
 }
 
 /**
@@ -319,12 +324,11 @@ export async function syncDebtReminders(debts: Debt[], paymentHistory: Payment[]
     const schedule = candidates.slice(0, 60);
 
     for (const item of schedule) {
-      const title = 'MyDebt Payment Reminder';
-      const body = reminderBody(item);
+      const body = buildReminderMessage(item.debt, item.due, item.kind);
 
       await Notifications.scheduleNotificationAsync({
         content: {
-          title,
+          title: REMINDER_TITLE,
           body,
           data: {
             url: '/payment-tracker',

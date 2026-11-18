@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppScreen, Card, T } from '../components/mydebt-ui';
 import { apiGet, RemindersResult } from '../constants/api';
+import { buildReminderMessage, REMINDER_TITLE } from '../constants/notifications';
 import { colors, radius } from '../constants/mydebt';
 import { markRemindersSeen, reminderKey } from '../constants/reminder-seen';
 import { getUser } from '../constants/session';
@@ -31,14 +32,11 @@ export default function Notifications() {
       const res = await apiGet<RemindersResult>(`/api/reminders?debtorID=${user.debtorID}`);
       const rawReminders = res.reminders ?? [];
       const items: NotificationMessage[] = rawReminders.map((r) => {
-        const due = r.next_due;
-        const message = r.overdue
-          ? `${r.debtName} was due on ${due} and is now overdue.`
-          : r.days === 0
-            ? `${r.debtName} is due today (${due}).`
-            : `${r.debtName} is due on ${due}.`;
+        const due = new Date(`${r.next_due}T00:00:00`);
+        const kind = r.overdue ? 'overdue' : r.days === 0 ? 'due' : 'before';
+        const message = buildReminderMessage(r, due, kind);
         return {
-          title: 'MyDebt Payment Reminder',
+          title: REMINDER_TITLE,
           message,
           time: r.overdue ? 'Overdue' : r.days === 0 ? 'Today' : r.days === 1 ? 'Tomorrow' : `In ${r.days} days`,
           overdue: r.overdue,
