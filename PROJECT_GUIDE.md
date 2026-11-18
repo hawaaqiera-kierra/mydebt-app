@@ -88,13 +88,16 @@ When testing on a phone, the phone and PC must be on the same Wi-Fi.
 
 `debts` stores only the shared debt columns. The type-specific fields live in:
 
-- `debt_ptptn` — `institutionName`, `studyLevel`, `penalty`
-- `debt_bnpl` — `bnplType`, `lateCharge`, `penalty`
+- `debt_ptptn` — `institutionName`, `studyLevel`
+- `debt_bnpl` — `bnplType`, `lateCharge`
 
-`lateCharge` is a numeric policy value and `penalty` is a human-readable
-consequence written by the backend from `DEBT_POLICIES`. Examples:
-SPayLater → `lateCharge = 10.00`, penalty “Account will be frozen”;
-PTPTN → penalty “CCRIS record will be affected”.
+`debts.penalty` is the shared human-readable consequence for both PTPTN and
+BNPL. `debt_bnpl.lateCharge` is the numeric BNPL policy value. Both are written
+by the backend from `DEBT_POLICIES`:
+
+- SPayLater → `lateCharge = 10.00`, penalty “Account will be frozen”
+- PTPTN → penalty “CCRIS record will be affected”
+
 The backend uses the stored `lateCharge` for flat-fee providers; GrabPayLater
 uses its percentage rates.
 
