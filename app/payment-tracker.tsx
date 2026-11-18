@@ -116,6 +116,7 @@ export default function PaymentTracker() {
   const [debts, setDebts] = useState<Debt[]>([]);
   const [paidThisMonth, setPaidThisMonth] = useState<Set<number>>(new Set());
   const [monthFilter, setMonthFilter] = useState<'current' | 'next' | 'previous' | 'all'>('current');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'overdue' | 'completed'>('all');
   const [pending, setPending] = useState<Debt | null>(null);
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [lateInfo, setLateInfo] = useState<{
@@ -250,7 +251,7 @@ export default function PaymentTracker() {
     }
     return debt.currentPaymentStatus ?? (monthFilter === 'all' ? 'pending' : null);
   };
-  const visibleDebts =
+  const monthDebts =
     monthFilter === 'previous'
       ? debts.filter((debt) => Boolean(debt.paymentStatusByMonth?.[previousMonthKey]))
       : monthFilter === 'current'
@@ -260,6 +261,9 @@ export default function PaymentTracker() {
               Boolean(dueDateForMonth(debt, nextMonthDate.getFullYear(), nextMonthDate.getMonth()))
             )
           : activeDebts;
+  const visibleDebts = monthDebts.filter(
+    (debt) => statusFilter === 'all' || statusFor(debt) === statusFilter
+  );
   const orderedDebts = [...visibleDebts].sort((a, b) => {
     const statusRank = (debt: Debt) => {
       const status = statusFor(debt);
@@ -286,35 +290,74 @@ export default function PaymentTracker() {
         <T style={styles.intro}>One payment per debt each month.</T>
       </View>
 
-      <View style={styles.filterRow}>
-        {[
-          { key: 'current' as const, label: 'This month' },
-          { key: 'next' as const, label: 'Next month' },
-          { key: 'previous' as const, label: 'Last month' },
-          { key: 'all' as const, label: 'All' },
-        ].map((filter) => {
-          const active = monthFilter === filter.key;
-          return (
-            <Pressable
-              key={filter.key}
-              onPress={() => setMonthFilter(filter.key)}
-              style={[styles.filterChip, active && styles.filterChipActive]}>
-              <T style={[styles.filterChipText, active && styles.filterChipTextActive]}>
-                {filter.label}
-              </T>
-            </Pressable>
-          );
-        })}
+      <View style={styles.filterSection}>
+        <T style={styles.filterLabel}>Month</T>
+        <View style={styles.filterRow}>
+          {[
+            { key: 'current' as const, label: 'This month' },
+            { key: 'next' as const, label: 'Next month' },
+            { key: 'previous' as const, label: 'Last month' },
+            { key: 'all' as const, label: 'All' },
+          ].map((filter) => {
+            const active = monthFilter === filter.key;
+            return (
+              <Pressable
+                key={filter.key}
+                onPress={() => setMonthFilter(filter.key)}
+                style={[styles.filterChip, active && styles.filterChipActive]}>
+                <T style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                  {filter.label}
+                </T>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.filterSection}>
+        <T style={styles.filterLabel}>Payment status</T>
+        <View style={styles.filterRow}>
+          {[
+            { key: 'all' as const, label: 'All' },
+            { key: 'pending' as const, label: 'Pending' },
+            { key: 'overdue' as const, label: 'Overdue' },
+            { key: 'completed' as const, label: 'Completed' },
+          ].map((filter) => {
+            const active = statusFilter === filter.key;
+            return (
+              <Pressable
+                key={filter.key}
+                onPress={() => setStatusFilter(filter.key)}
+                style={[styles.filterChip, active && styles.filterChipActive]}>
+                <T style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                  {filter.label}
+                </T>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       {orderedDebts.length === 0 ? (
         <Card>
           <T style={{ fontSize: 13, color: colors.sage }}>
-            {monthFilter === 'previous'
-              ? 'No payments recorded last month.'
-              : monthFilter === 'next'
-                ? 'No payments due next month.'
-                : 'No payments for this month.'}
+            {statusFilter === 'all'
+              ? monthFilter === 'previous'
+                ? 'No payments recorded last month.'
+                : monthFilter === 'next'
+                  ? 'No payments due next month.'
+                  : monthFilter === 'current'
+                    ? 'No payments for this month.'
+                    : 'No payments in your list.'
+              : `No ${statusFilter} payments ${
+                  monthFilter === 'previous'
+                    ? 'last month'
+                    : monthFilter === 'next'
+                      ? 'next month'
+                      : monthFilter === 'current'
+                        ? 'this month'
+                        : 'in your list'
+                }.`}
           </T>
         </Card>
       ) : (
@@ -503,7 +546,16 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   intro: { fontSize: 12, color: colors.inkSoft, lineHeight: 18 },
-  filterRow: { flexDirection: 'row', gap: 8, marginBottom: 14, flexWrap: 'wrap' },
+  filterSection: { marginBottom: 12 },
+  filterLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.sage,
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+    marginBottom: 7,
+  },
+  filterRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   filterChip: {
     paddingHorizontal: 13,
     paddingVertical: 7,
