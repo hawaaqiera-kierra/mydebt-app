@@ -1,6 +1,6 @@
 # MyDebt Use-Case Storyboards
 
-Low-fidelity, grayscale sketch storyboards for the MyDebt app.
+Low-fidelity, grayscale sketch storyboards for the MyDebt app, in a draw.io-style wireframe look.
 
 ## Source files
 
