@@ -129,7 +129,7 @@ export default function CalendarScreen() {
   const colorForDebt = (debtId: number) => DEBT_COLORS[Math.abs(debtId) % DEBT_COLORS.length];
 
   return (
-    <AppScreen title="Due dates">
+    <AppScreen title="Calendar">
       <Card>
         <View style={styles.monthRow}>
           <IconButton name="chevron-back" onPress={() => changeMonth(-1)} />

@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.fypHawa.mydebt",
-      "versionCode": 7,
+      "versionCode": 8,
       "permissions": [
         "SCHEDULE_EXACT_ALARM",
         "POST_NOTIFICATIONS"
