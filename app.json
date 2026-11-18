@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "MyDebt",
+    "name": "MyDebt Mobile Apps",
     "slug": "MyDebt",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.fypHawa.mydebt",
-      "versionCode": 6,
+      "versionCode": 7,
       "permissions": [
         "SCHEDULE_EXACT_ALARM",
         "POST_NOTIFICATIONS"
