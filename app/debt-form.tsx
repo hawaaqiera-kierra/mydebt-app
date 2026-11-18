@@ -14,7 +14,6 @@ import {
   Button,
   ConfirmDialog,
   Field,
-  FieldRow,
   ListCard,
   Row,
   SectionTitle,
@@ -545,8 +544,9 @@ export default function DebtForm() {
         </>
       ) : (
         <>
-      <T style={{ fontSize: 13, color: colors.inkSoft, marginTop: 6, marginBottom: 20, lineHeight: 20 }}>
-        Add a debt to start tracking repayments and see how it affects your DTI.
+      <SectionTitle first>Debt details</SectionTitle>
+      <T style={{ fontSize: 13, color: colors.inkSoft, marginTop: 6, marginBottom: 16, lineHeight: 20 }}>
+        Give the debt a clear name, then choose whether it is PTPTN or BNPL.
       </T>
 
       <Field
@@ -578,62 +578,109 @@ export default function DebtForm() {
             onChange={setStudyEndDate}
             maxDate={new Date()}
           />
+          <T style={styles.reminderHint}>
+            Used to check the 12-month full ujrah waiver window.
+          </T>
         </>
       )}
 
-      <T style={{ fontSize: 12, color: colors.forest, marginTop: -4, marginBottom: 16 }}>
-        Rate applied automatically by the system: {autoRate === null ? 'loading…' : `${autoRate}% p.a.`}
+      <SectionTitle>Installment details</SectionTitle>
+      <Field
+        label="Principal amount"
+        placeholder="RM 0.00"
+        value={principal}
+        onChangeText={setPrincipal}
+        keyboardType="decimal-pad"
+      />
+
+      <SelectField
+        label={type === 'PTPTN' ? 'Installment duration (months / years)' : 'Installment duration (months)'}
+        options={durationLabels}
+        value={formatDurationLabel(Number(duration), type)}
+        onChange={(label) => {
+          const months = Number(label.split(' ')[0]);
+          if (Number.isInteger(months)) setDuration(String(months));
+        }}
+      />
+      <T style={styles.reminderHint}>
+        The available durations follow the selected debt type and provider.
       </T>
-      {policyFreeOption !== '' && (
-        <T style={styles.freeOption}>
-          Free option: {policyFreeOption}
-          {type === 'PTPTN' && waiverDeadline ? ` (waiver deadline ${waiverDeadline})` : ''}
-        </T>
+
+      <Field
+        label="Monthly payment (optional)"
+        placeholder="Leave blank to use the suggested amount"
+        value={monthly}
+        onChangeText={setMonthly}
+        keyboardType="decimal-pad"
+      />
+      <T style={styles.reminderHint}>
+        Leave this blank and MyDebt will use the suggested monthly payment.
+      </T>
+
+      <View style={styles.summaryCard}>
+        <T style={styles.scheduleTitle}>Payment summary</T>
+        <Row>
+          <T style={styles.summaryLabel}>Installment duration</T>
+          <T mono style={styles.summaryValue}>{formatDurationLabel(Number(duration), type)}</T>
+        </Row>
+        <Row>
+          <T style={styles.summaryLabel}>Rate applied by system</T>
+          <T mono style={styles.summaryValue}>{autoRate === null ? 'Loading…' : `${autoRate}% p.a.`}</T>
+        </Row>
+        <Row>
+          <T style={styles.summaryLabel}>Suggested monthly payment</T>
+          <T mono style={styles.summaryValue}>
+            {expectedPayment ? formatRM(round2(expectedPayment.monthly), 2) : '—'}
+          </T>
+        </Row>
+        {monthly.trim() !== '' && (
+          <Row>
+            <T style={styles.summaryLabel}>Your monthly payment</T>
+            <T mono style={styles.summaryValue}>{formatRM(Number(monthly) || 0, 2)}</T>
+          </Row>
+        )}
+        <Row>
+          <T style={styles.summaryLabel}>Estimated total payment</T>
+          <T mono style={styles.summaryValue}>
+            {expectedPayment ? formatRM(round2(expectedPayment.total), 2) : '—'}
+          </T>
+        </Row>
+        {policyFreeOption !== '' && (
+          <T style={styles.freeOption}>
+            Free option: {policyFreeOption}
+            {type === 'PTPTN' && waiverDeadline ? ` (waiver deadline ${waiverDeadline})` : ''}
+          </T>
+        )}
+      </View>
+
+      <SectionTitle>Payment schedule</SectionTitle>
+      <DateField label="Start date" value={startDate} onChange={setStartDate} maxDate={new Date()} />
+      <T style={styles.reminderHint}>
+        Start date can be today or earlier. Instalments already due are deducted from the remaining balance.
+      </T>
+      <DayOfMonthField label="Due date (day of month)" value={dueDay} onChange={setDueDay} />
+
+      {schedule && (
+        <View style={styles.scheduleCard}>
+          <T style={styles.scheduleTitle}>Schedule preview</T>
+          <T style={styles.scheduleText}>
+            First payment: {formatLongDate(schedule.first)} · Final payment: {formatLongDate(schedule.final)}
+          </T>
+          <T style={styles.scheduleNote}>
+            Due on the {dueDay}
+            {ordinalSuffix(dueDay)} of each month. In shorter months it falls on the last day.
+            {schedule.skippedMonth ? ' The first payment moves to next month because that day has already passed.' : ''}
+          </T>
+        </View>
       )}
 
-      <FieldRow>
-        <Field
-          label="Principal amount"
-          placeholder="RM 0.00"
-          value={principal}
-          onChangeText={setPrincipal}
-          keyboardType="decimal-pad"
-        />
-        <Field
-          label="Monthly payment (optional)"
-          placeholder="RM 0.00"
-          value={monthly}
-          onChangeText={setMonthly}
-          keyboardType="decimal-pad"
-        />
-      </FieldRow>
-
-      {expectedPayment && (
-        <T style={styles.hint}>
-          Principal {formatRM(Number(principal), 2)} + estimated interest{' '}
-          {formatRM(round2(expectedPayment.total - Number(principal)), 2)} ={' '}
-          {formatRM(round2(expectedPayment.total), 2)}. Suggested monthly payment:{' '}
-          {formatRM(round2(expectedPayment.monthly), 2)}. Leave the monthly payment blank to use it.
-        </T>
-      )}
-
-      <FieldRow>
-        <SelectField
-          label={type === 'PTPTN' ? 'Installment duration (months / years)' : 'Installment duration (months)'}
-          options={durationLabels}
-          value={formatDurationLabel(Number(duration), type)}
-          onChange={(label) => {
-            const months = Number(label.split(' ')[0]);
-            if (Number.isInteger(months)) setDuration(String(months));
-          }}
-        />
-        <SelectField
-          label="Reminder"
-          options={REMINDER_OPTIONS}
-          value={reminderOption}
-          onChange={setReminderOption}
-        />
-      </FieldRow>
+      <SectionTitle>Reminder and notes</SectionTitle>
+      <SelectField
+        label="Reminder"
+        options={REMINDER_OPTIONS}
+        value={reminderOption}
+        onChange={setReminderOption}
+      />
       {reminderOption === 'Custom' && (
         <>
           <SelectField
@@ -644,26 +691,6 @@ export default function DebtForm() {
           />
           <T style={styles.reminderHint}>Maximum 14 days before the due date.</T>
         </>
-      )}
-
-      <DateField label="Start date" value={startDate} onChange={setStartDate} maxDate={new Date()} />
-      <T style={styles.reminderHint}>
-        Start date can be today or earlier. Instalments already due are deducted from the remaining balance.
-      </T>
-      <DayOfMonthField label="Due date (day of month)" value={dueDay} onChange={setDueDay} />
-
-      {schedule && (
-        <View style={styles.scheduleCard}>
-          <T style={styles.scheduleTitle}>Payment schedule</T>
-          <T style={styles.scheduleText}>
-            First payment: {formatLongDate(schedule.first)} · Final payment: {formatLongDate(schedule.final)}
-          </T>
-          <T style={styles.scheduleNote}>
-            Due on the {dueDay}
-            {ordinalSuffix(dueDay)} of each month. In shorter months it falls on the last day.
-            {schedule.skippedMonth ? ' The first payment moves to next month because that day has already passed.' : ''}
-          </T>
-        </View>
       )}
 
       <Field label="Notes (optional)" placeholder="Anything worth remembering" value={notes} onChangeText={setNotes} />
@@ -708,11 +735,22 @@ export default function DebtForm() {
 }
 
 const styles = StyleSheet.create({
-  hint: { fontSize: 12, color: colors.forest, lineHeight: 17, marginTop: -6, marginBottom: 14 },
-  freeOption: { fontSize: 12, color: colors.inkSoft, lineHeight: 17, marginTop: -6, marginBottom: 14 },
+  freeOption: { fontSize: 12, color: colors.inkSoft, lineHeight: 17, marginTop: 6 },
   reminderHint: { fontSize: 11, color: colors.sage, lineHeight: 16, marginTop: -6, marginBottom: 14 },
   readLabel: { flex: 1, fontSize: 13, color: colors.inkSoft },
   readValue: { fontSize: 13, fontWeight: '600', color: colors.ink },
+  summaryCard: {
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.base,
+    padding: 12,
+    marginTop: 4,
+    marginBottom: 16,
+    gap: 7,
+  },
+  summaryLabel: { flex: 1, fontSize: 12, color: colors.inkSoft },
+  summaryValue: { fontSize: 12, fontWeight: '700', color: colors.ink, textAlign: 'right' },
   scheduleCard: {
     backgroundColor: colors.forestPale,
     borderRadius: radius.base,

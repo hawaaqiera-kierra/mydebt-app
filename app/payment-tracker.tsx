@@ -126,7 +126,7 @@ export default function PaymentTracker() {
    * Logs the payment, then cancels that debt/month's local reminders.
    * A 409 from the backend means a payment already exists for this month.
    */
-  const submitPayment = async (debt: Debt, paidOnTime?: boolean) => {
+  const submitPayment = async (debt: Debt) => {
     const user = getUser();
     if (!user) return;
     const value = paymentAmount(debt);
@@ -150,7 +150,6 @@ export default function PaymentTracker() {
         paymentDate: today(),
         paymentStatus: 'completed',
         paymentTime: new Date().toTimeString().slice(0, 8),
-        ...(typeof paidOnTime === 'boolean' ? { paidOnTime } : {}),
       });
 
       setPending(null);
@@ -289,45 +288,21 @@ export default function PaymentTracker() {
         message={
           pending
             ? pendingPastDue
-              ? `${pending.debtName}\nOn time: ${formatRM(
+              ? `${pending.debtName}\nBase payment: ${formatRM(
                   pendingValue
-                )}\nLate: ${formatRM(pendingLateTotal)}${
-                  pendingLateFee > 0 ? ` (includes ${formatRM(pendingLateFee)} fee)` : ''
-                }\n\nDo you pay your debt on time?`
+                )}\nLate fee: ${formatRM(pendingLateFee)}\nTotal to record: ${formatRM(pendingLateTotal)}\n\nThis payment is overdue. The late fee will be included.`
               : `Are you sure you have paid this debt?\n\n${pending.debtName} — ${formatRM(pendingValue)}`
             : ''
         }
         onClose={closeConfirm}
         horizontal={!pendingPastDue}
-        actionRows={
-          pendingPastDue
-            ? [
-                [
-                  {
-                    label: 'Late',
-                    variant: 'danger',
-                    onPress: () => void submitPayment(pending as Debt, false),
-                  },
-                  {
-                    label: 'On time',
-                    onPress: () => void submitPayment(pending as Debt, true),
-                  },
-                ],
-                [{ label: 'Cancel', variant: 'ghost', onPress: closeConfirm }],
-              ]
-            : undefined
-        }
-        actions={
-          pendingPastDue
-            ? undefined
-            : [
-                { label: 'Cancel', variant: 'ghost', onPress: closeConfirm },
-                {
-                  label: 'Confirm',
-                  onPress: () => void submitPayment(pending as Debt),
-                },
-              ]
-        }
+        actions={[
+          { label: 'Cancel', variant: 'ghost', onPress: closeConfirm },
+          {
+            label: 'Confirm payment',
+            onPress: () => void submitPayment(pending as Debt),
+          },
+        ]}
       />
 
       <ConfirmDialog
