@@ -198,7 +198,14 @@ export default function Dashboard() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView bounces={false} contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        bounces={false}
+        decelerationRate="normal"
+        overScrollMode="never"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}>
         <View style={[styles.hero, { paddingTop: insets.top + 18 }]}>
           <View pointerEvents="none" style={styles.heroCircleLarge} />
           <View pointerEvents="none" style={styles.heroCircleMedium} />
@@ -415,6 +422,8 @@ export default function Dashboard() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
+  scroll: { flex: 1 },
+  scrollContent: { paddingBottom: 120 },
   hero: {
     backgroundColor: colors.forest,
     paddingHorizontal: 24,
