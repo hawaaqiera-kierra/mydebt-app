@@ -1,10 +1,10 @@
 // Backend base URL.
 // Local development: set EXPO_PUBLIC_API_URL in .env.local to your PC's LAN
 // IPv4 address (`ipconfig` -> "IPv4 Address") and keep the phone on the same Wi-Fi.
-// Hosted builds: set EXPO_PUBLIC_API_URL to the public HTTPS API URL.
-// Do not use "localhost" on a physical device.
+// Hosted builds: set EXPO_PUBLIC_API_URL in the EAS build environment.
+// Do not commit a machine-specific LAN IP here.
 const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
-export const API_URL = (configuredApiUrl || "http://10.82.159.108:3001").replace(
+export const API_URL = (configuredApiUrl || "http://127.0.0.1:3001").replace(
   /\/+$/,
   ""
 );
