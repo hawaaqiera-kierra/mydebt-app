@@ -271,7 +271,12 @@ export function AuthHero({
   const insets = useSafeAreaInsets();
   useLightStatusBar();
   return (
-    <View style={[s.authHero, { height: 235 + insets.top }]}>
+    <View
+      style={[
+        s.authHero,
+        { height: 235 + insets.top, paddingTop: insets.top + 20 },
+      ]}
+    >
       <View style={s.authBrandRow}>
         <View style={s.authLogoWrap}>
           <Image
@@ -285,27 +290,29 @@ export function AuthHero({
           <T style={s.authTagline}>Personal debt management</T>
         </View>
       </View>
-      <T
-        serif
-        style={{
-          fontSize: 22,
-          fontWeight: "600",
-          color: colors.white,
-          textAlign: "center",
-        }}
-      >
-        {title}
-      </T>
-      <T
-        style={{
-          fontSize: 12,
-          color: "rgba(255,255,255,0.7)",
-          marginTop: 4,
-          textAlign: "center",
-        }}
-      >
-        {subtitle}
-      </T>
+      <View style={s.authTitles}>
+        <T
+          serif
+          style={{
+            fontSize: 22,
+            fontWeight: "600",
+            color: colors.white,
+            textAlign: "center",
+          }}
+        >
+          {title}
+        </T>
+        <T
+          style={{
+            fontSize: 12,
+            color: "rgba(255,255,255,0.7)",
+            marginTop: 4,
+            textAlign: "center",
+          }}
+        >
+          {subtitle}
+        </T>
+      </View>
     </View>
   );
 }
@@ -1083,7 +1090,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.ink,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
-    justifyContent: "flex-end",
+    justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 24,
     paddingBottom: 30,
@@ -1092,7 +1099,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
-    marginBottom: 20,
   },
   authBrand: { fontSize: 36, fontWeight: "600", color: colors.white, letterSpacing: -0.8 },
   authTagline: {
@@ -1102,6 +1108,7 @@ const s = StyleSheet.create({
     letterSpacing: 1.1,
     marginTop: 2,
   },
+  authTitles: { alignItems: "center", alignSelf: "stretch" },
   authLogoWrap: {
     width: 74,
     aspectRatio: 940 / 788,
