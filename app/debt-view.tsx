@@ -6,7 +6,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import {
   AppScreen,
@@ -34,6 +34,17 @@ function formatDate(value?: string | Date | null) {
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return String(value).slice(0, 10);
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function paymentMonthKey(payment: Payment) {
+  const value =
+    payment.paymentStatus === 'completed'
+      ? payment.paymentDate
+      : payment.scheduledDate ?? payment.paymentDate;
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
 function parseDateOnly(value?: string | null) {
@@ -153,6 +164,7 @@ export default function DebtView() {
 
   const [debt, setDebt] = useState<Debt | null>(null);
   const [history, setHistory] = useState<Payment[]>([]);
+  const [historyFilter, setHistoryFilter] = useState<'current' | 'previous' | 'all'>('all');
   const [canCancel, setCanCancel] = useState(true);
   const [canceling, setCanceling] = useState(false);
   const [cancelVisible, setCancelVisible] = useState(false);
@@ -223,6 +235,15 @@ export default function DebtView() {
   const cancelDebt = () => setCancelVisible(true);
   const isPaid = debt?.status === 'paid';
   const completedHistory = history.filter((payment) => payment.paymentStatus === 'completed');
+  const now = new Date();
+  const currentHistoryMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const previousDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const previousHistoryMonth = `${previousDate.getFullYear()}-${String(previousDate.getMonth() + 1).padStart(2, '0')}`;
+  const filteredHistory = history.filter((payment) => {
+    if (historyFilter === 'all') return true;
+    const key = paymentMonthKey(payment);
+    return key === (historyFilter === 'previous' ? previousHistoryMonth : currentHistoryMonth);
+  });
   const paidOffDate = isPaid
     ? completedHistory.reduce<string | null>((latest, payment) => {
         if (!payment.paymentDate) return latest;
@@ -389,11 +410,36 @@ export default function DebtView() {
           )}
 
           <SectionTitle>Payment history</SectionTitle>
+          <View style={styles.historyFilters}>
+            {[
+              { key: 'current' as const, label: 'This month' },
+              { key: 'previous' as const, label: 'Last month' },
+              { key: 'all' as const, label: 'All' },
+            ].map((filter) => {
+              const active = historyFilter === filter.key;
+              return (
+                <Pressable
+                  key={filter.key}
+                  onPress={() => setHistoryFilter(filter.key)}
+                  style={[styles.historyChip, active && styles.historyChipActive]}>
+                  <T style={[styles.historyChipText, active && styles.historyChipTextActive]}>
+                    {filter.label}
+                  </T>
+                </Pressable>
+              );
+            })}
+          </View>
           <ListCard>
-            {history.length === 0 ? (
-              <T style={styles.historyEmpty}>No payments logged yet.</T>
+            {filteredHistory.length === 0 ? (
+              <T style={styles.historyEmpty}>
+                {historyFilter === 'all'
+                  ? 'No payments logged yet.'
+                  : historyFilter === 'previous'
+                    ? 'No payments recorded last month.'
+                    : 'No payments recorded this month.'}
+              </T>
             ) : (
-              history.map((payment) => {
+              filteredHistory.map((payment) => {
                 const status = payment.paymentStatus === 'completed' ? 'completed' : payment.paymentStatus;
                 const icon = status === 'completed' ? 'checkmark' : status === 'overdue' ? 'alert-circle' : 'time';
                 const tone = status === 'completed' ? 'forest' : status === 'overdue' ? 'rust' : 'amber';
@@ -483,6 +529,23 @@ const styles = {
   lateTotalNote: { fontSize: 11, color: colors.sage, marginTop: 2 },
   lateTotalValue: { fontSize: 14, fontWeight: '600' as const, color: colors.rust },
   historyEmpty: { fontSize: 13, color: colors.sage },
+  historyFilters: {
+    flexDirection: 'row' as const,
+    gap: 8,
+    marginBottom: 10,
+    flexWrap: 'wrap' as const,
+  },
+  historyChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 100,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+  },
+  historyChipActive: { backgroundColor: colors.forest, borderColor: colors.forest },
+  historyChipText: { fontSize: 11, fontWeight: '600' as const, color: colors.inkSoft },
+  historyChipTextActive: { color: colors.white },
   historyDate: { fontSize: 13, fontWeight: '600' as const, color: colors.ink },
   historyMeta: { fontSize: 11, color: colors.sage, marginTop: 2 },
   historyAmount: { fontSize: 13, fontWeight: '600' as const, color: colors.ink },

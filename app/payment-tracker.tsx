@@ -5,7 +5,7 @@
  */
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   AppScreen,
@@ -78,6 +78,10 @@ function daysUntil(date: Date, now: Date = new Date()) {
   return Math.round((date.getTime() - start.getTime()) / (24 * 60 * 60 * 1000));
 }
 
+function monthKeyFor(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
 function ordinalSuffix(n: number) {
   const v = n % 100;
   const s = ['th', 'st', 'nd', 'rd'];
@@ -101,6 +105,7 @@ export default function PaymentTracker() {
   const showSuccess = useSuccessToast();
   const [debts, setDebts] = useState<Debt[]>([]);
   const [paidThisMonth, setPaidThisMonth] = useState<Set<number>>(new Set());
+  const [monthFilter, setMonthFilter] = useState<'current' | 'previous' | 'all'>('current');
   const [pending, setPending] = useState<Debt | null>(null);
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [lateInfo, setLateInfo] = useState<{
@@ -127,10 +132,8 @@ export default function PaymentTracker() {
           `/api/calendar?debtorID=${user.debtorID}&year=${now.getFullYear()}&month=${now.getMonth() + 1}`
         ),
       ]);
-      const active = (debtsRes.debts ?? [])
-        .filter((d) => d.status === 'active')
-        .sort((a, b) => Number(a.dueDate) - Number(b.dueDate));
-      setDebts(active);
+      const allDebts = debtsRes.debts ?? [];
+      setDebts(allDebts);
       setPaidThisMonth(
         new Set((calendarRes.events ?? []).filter((event) => event.paid).map((event) => event.debtID))
       );
@@ -224,10 +227,30 @@ export default function PaymentTracker() {
   const pendingPastDue = pending ? daysUntil(nextDueDate(pending)) < 0 : false;
   const pendingLateTotal = pending?.latePreview?.totalIfLate ?? pendingValue;
   const pendingLateFee = pending?.latePreview?.lateFee ?? 0;
-  // Unpaid debts first; paid-off debts are listed below active ones.
-  const orderedDebts = [...debts].sort((a, b) => {
-    const paidRank = Number(paidThisMonth.has(a.debtID)) - Number(paidThisMonth.has(b.debtID));
-    if (paidRank !== 0) return paidRank;
+  const now = new Date();
+  const previousMonthKey = monthKeyFor(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  const activeDebts = debts.filter((debt) => debt.status === 'active');
+  const statusFor = (debt: Debt) => {
+    if (monthFilter === 'previous') return debt.paymentStatusByMonth?.[previousMonthKey] ?? null;
+    return debt.currentPaymentStatus ?? (monthFilter === 'all' ? 'pending' : null);
+  };
+  const visibleDebts =
+    monthFilter === 'previous'
+      ? debts.filter((debt) => Boolean(debt.paymentStatusByMonth?.[previousMonthKey]))
+      : monthFilter === 'current'
+        ? activeDebts.filter((debt) => Boolean(debt.currentPaymentStatus))
+        : activeDebts;
+  const orderedDebts = [...visibleDebts].sort((a, b) => {
+    const statusRank = (debt: Debt) => {
+      const status = statusFor(debt);
+      if (monthFilter === 'previous') {
+        return status === 'overdue' ? 0 : status === 'pending' ? 1 : 2;
+      }
+      return status === 'completed' || paidThisMonth.has(debt.debtID) ? 1 : 0;
+    };
+    const rank = statusRank(a) - statusRank(b);
+    if (rank !== 0) return rank;
+    if (monthFilter === 'previous') return Number(a.dueDate) - Number(b.dueDate);
     return nextDueDate(a).getTime() - nextDueDate(b).getTime();
   });
 
@@ -237,20 +260,57 @@ export default function PaymentTracker() {
         <T style={styles.intro}>One payment per debt each month.</T>
       </View>
 
-      {debts.length === 0 ? (
+      <View style={styles.filterRow}>
+        {[
+          { key: 'current' as const, label: 'This month' },
+          { key: 'previous' as const, label: 'Last month' },
+          { key: 'all' as const, label: 'All' },
+        ].map((filter) => {
+          const active = monthFilter === filter.key;
+          return (
+            <Pressable
+              key={filter.key}
+              onPress={() => setMonthFilter(filter.key)}
+              style={[styles.filterChip, active && styles.filterChipActive]}>
+              <T style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                {filter.label}
+              </T>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {orderedDebts.length === 0 ? (
         <Card>
-          <T style={{ fontSize: 13, color: colors.sage }}>No active debts this month.</T>
+          <T style={{ fontSize: 13, color: colors.sage }}>
+            {monthFilter === 'previous'
+              ? 'No payments recorded last month.'
+              : 'No payments for this month.'}
+          </T>
         </Card>
       ) : (
         <>
-          <SectionTitle first>Payments</SectionTitle>
+          <SectionTitle first>
+            {monthFilter === 'previous' ? 'Last month' : monthFilter === 'current' ? 'This month' : 'All payments'}
+          </SectionTitle>
           {orderedDebts.map((debt) => {
             const dueDay = Number(debt.dueDate);
-            const days = daysUntil(nextDueDate(debt));
+            const status = statusFor(debt);
+            const days = monthFilter === 'previous' ? null : daysUntil(nextDueDate(debt));
             const windowDays = Number(debt.reminderDaysBefore ?? 3);
-            const canLog = days <= windowDays;
-            const daysUntilOpen = days - windowDays;
-            const alreadyPaid = paidThisMonth.has(debt.debtID);
+            const canLog = monthFilter !== 'previous' && days !== null && days <= windowDays;
+            const daysUntilOpen = days === null ? 0 : days - windowDays;
+            const alreadyPaid =
+              status === 'completed' ||
+              (monthFilter !== 'previous' && paidThisMonth.has(debt.debtID));
+            const statusTone =
+              status === 'completed' ? 'forest' : status === 'overdue' ? 'rust' : 'amber';
+            const statusLabel =
+              status === 'completed' ? 'Completed' : status === 'overdue' ? 'Overdue' : 'Pending';
+            const dueText =
+              days === null
+                ? `Due day ${dueDay}${ordinalSuffix(dueDay)}`
+                : `${dueLabel(days)} · ${dueDay}${ordinalSuffix(dueDay)}`;
 
             return (
               <Card key={debt.debtID} style={{ marginBottom: 12 }}>
@@ -259,15 +319,12 @@ export default function PaymentTracker() {
                   <View style={{ flex: 1 }}>
                     <View style={styles.nameRow}>
                       <T style={styles.name}>{debt.debtName}</T>
-                      <Pill tone={alreadyPaid ? 'forest' : days < 0 ? 'rust' : 'amber'}>
-                        {alreadyPaid ? 'Completed' : days < 0 ? 'Overdue' : 'Pending'}
-                      </Pill>
+                      <Pill tone={statusTone}>{statusLabel}</Pill>
                     </View>
                     <View style={styles.metaRow}>
                       <DebtTypePill debtType={debt.debtType} />
-                      <T style={[styles.meta, days < 0 && { color: colors.rust }]}>
-                        {dueLabel(days)} · {dueDay}
-                        {ordinalSuffix(dueDay)}
+                      <T style={[styles.meta, status === 'overdue' && { color: colors.rust }]}>
+                        {dueText}
                       </T>
                     </View>
                   </View>
@@ -283,7 +340,7 @@ export default function PaymentTracker() {
                   </T>
                 </View>
 
-                {!alreadyPaid && debt.latePreview && (
+                {monthFilter !== 'previous' && !alreadyPaid && debt.latePreview && (
                   <View style={styles.latePreviewRow}>
                     <View style={{ flex: 1 }}>
                       <T style={styles.latePreviewLabel}>If paid late</T>
@@ -300,8 +357,12 @@ export default function PaymentTracker() {
                 )}
 
                 {alreadyPaid ? (
-                  <T style={styles.paidNote}>Completed this month. Available again next month.</T>
-                ) : canLog ? (
+                  <T style={styles.paidNote}>
+                    {monthFilter === 'previous'
+                      ? 'Completed last month.'
+                      : 'Completed this month. Available again next month.'}
+                  </T>
+                ) : monthFilter === 'previous' ? null : canLog ? (
                   <Button
                     label={saving ? 'Logging…' : 'Log payment'}
                     style={{ marginTop: 10 }}
@@ -375,6 +436,18 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   intro: { fontSize: 12, color: colors.inkSoft, lineHeight: 18 },
+  filterRow: { flexDirection: 'row', gap: 8, marginBottom: 14, flexWrap: 'wrap' },
+  filterChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 100,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+  },
+  filterChipActive: { backgroundColor: colors.forest, borderColor: colors.forest },
+  filterChipText: { fontSize: 11, fontWeight: '600', color: colors.inkSoft },
+  filterChipTextActive: { color: colors.white },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   name: { fontWeight: '600', fontSize: 14 },
