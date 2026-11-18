@@ -12,6 +12,7 @@ import { colors } from '../constants/mydebt';
 import { sendCodeNotification } from '../constants/notifications';
 
 type Mode = 'login' | 'register';
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Login() {
   const router = useRouter();
@@ -43,6 +44,10 @@ export default function Login() {
       setError('Please enter your email and password.');
       return;
     }
+    if (!EMAIL_PATTERN.test(email.trim())) {
+      setError('Please enter a valid email address.');
+      return;
+    }
     setError('');
     setNotice('');
     setLoading(true);
@@ -61,6 +66,10 @@ export default function Login() {
     if (loading) return;
     if (!name.trim() || !email.trim() || !password) {
       setError('Please fill in all the fields.');
+      return;
+    }
+    if (!EMAIL_PATTERN.test(email.trim())) {
+      setError('Please enter a valid email address.');
       return;
     }
     if (password.length < 8) {
@@ -203,7 +212,9 @@ export default function Login() {
               <Pressable
                 onPress={() => void handleResendRegister()}
                 disabled={resending}
-                style={styles.resend}>
+                style={styles.resend}
+                hitSlop={10}
+                accessibilityRole="link">
                 <T style={styles.link}>{resending ? 'Resending…' : 'Resend code'}</T>
               </Pressable>
               <Button
@@ -229,6 +240,8 @@ export default function Login() {
                   value={name}
                   onChangeText={setName}
                   autoCapitalize="words"
+                  autoComplete="name"
+                  textContentType="name"
                 />
               )}
 
@@ -238,6 +251,9 @@ export default function Login() {
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
                 keyboardType="email-address"
               />
               <PasswordField
@@ -245,6 +261,10 @@ export default function Login() {
                 placeholder={isLogin ? 'Enter your password' : 'At least 8 characters'}
                 value={password}
                 onChangeText={setPassword}
+                autoComplete={isLogin ? 'current-password' : 'new-password'}
+                textContentType={isLogin ? 'password' : 'newPassword'}
+                returnKeyType={isLogin ? 'go' : 'next'}
+                onSubmitEditing={isLogin ? () => void handleLogin() : undefined}
               />
 
               {!isLogin && (
@@ -254,13 +274,21 @@ export default function Login() {
                     placeholder="Re-enter password"
                     value={confirm}
                     onChangeText={setConfirm}
+                    autoComplete="new-password"
+                    textContentType="newPassword"
+                    returnKeyType="go"
+                    onSubmitEditing={() => void handleRegister()}
                   />
                   <T style={styles.passwordHint}>Use at least 8 characters.</T>
                 </>
               )}
 
               {isLogin && (
-                <Pressable onPress={() => router.push('/forgot')} style={styles.forgot}>
+                <Pressable
+                  onPress={() => router.push('/forgot')}
+                  style={styles.forgot}
+                  hitSlop={10}
+                  accessibilityRole="link">
                   <T style={styles.link}>Forgot password?</T>
                 </Pressable>
               )}
@@ -295,14 +323,25 @@ export default function Login() {
             </Card>
 
             {isLogin ? (
-              <Pressable onPress={() => switchMode('register')} style={{ marginTop: 4 }}>
+              <Pressable
+                onPress={() => switchMode('register')}
+                style={{ marginTop: 4 }}
+                hitSlop={10}
+                accessibilityRole="link">
                 <T style={styles.footer}>
                   New here? <T style={styles.link}>Create an account</T>
                 </T>
               </Pressable>
             ) : (
               <T style={styles.terms}>
-                By continuing you agree to the Terms of Service and Privacy Policy.
+                By continuing you agree to the Terms of Service and{' '}
+                <T
+                  style={styles.termsLink}
+                  onPress={() => router.push('/privacy-policy')}
+                  accessibilityRole="link">
+                  Privacy Policy
+                </T>
+                .
               </T>
             )}
           </View>
@@ -358,4 +397,5 @@ const styles = StyleSheet.create({
     marginTop: 2,
     lineHeight: 18,
   },
+  termsLink: { color: colors.forest, fontWeight: '700' },
 });
