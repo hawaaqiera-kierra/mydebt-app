@@ -184,13 +184,15 @@ export default function Settings() {
       </View>
 
       <Button label="Log out" variant="danger" style={{ marginTop: 6 }} onPress={confirmLogout} />
-      <Button
-        label={testingNotification ? 'Sending…' : 'Send test'}
-        variant="outline"
-        style={{ marginTop: 10 }}
-        onPress={testNotification}
-        disabled={testingNotification}
-      />
+      {__DEV__ && (
+        <Button
+          label={testingNotification ? 'Sending…' : 'Send test'}
+          variant="outline"
+          style={{ marginTop: 10 }}
+          onPress={testNotification}
+          disabled={testingNotification}
+        />
+      )}
       {notice !== '' && <T style={styles.notice}>{notice}</T>}
       {error !== '' && <T style={{ color: colors.rust, fontSize: 13, marginTop: 12 }}>{error}</T>}
 

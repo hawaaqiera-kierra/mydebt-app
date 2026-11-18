@@ -5,7 +5,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 
-import { StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { AppScreen, Button, CodeInput, Eyebrow, Field, PasswordField, T } from "../components/mydebt-ui";
 import { apiPost } from "../constants/api";
 import { colors } from "../constants/mydebt";
@@ -147,6 +147,9 @@ export default function Forgot() {
         <>
           <Eyebrow style={styles.stepLabel}>Step 1 of 2 · Verify code</Eyebrow>
           {notice !== "" && <T style={styles.notice}>{notice}</T>}
+          <Pressable onPress={() => void handleRequest()} disabled={loading} style={styles.resend}>
+            <T style={styles.link}>{loading ? "Sending…" : "Resend code"}</T>
+          </Pressable>
           <T style={styles.codeHint}>Enter the 4-digit reset code for {email}</T>
           <CodeInput value={code} onChange={setCode} autoFocus />
           {error !== "" && <T style={styles.error}>{error}</T>}
@@ -214,6 +217,8 @@ export default function Forgot() {
 
 const styles = StyleSheet.create({
   stepLabel: { color: colors.forest, marginTop: 6, marginBottom: 10 },
+  resend: { alignSelf: 'flex-start', marginBottom: 8 },
+  link: { color: colors.forest, fontWeight: '600', fontSize: 13 },
   codeHint: { fontSize: 13, color: colors.sage, marginBottom: 2 },
   intro: {
     fontSize: 13,

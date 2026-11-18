@@ -23,6 +23,7 @@ export default function Login() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const [step, setStep] = useState<'form' | 'verify'>('form');
   const [code, setCode] = useState('');
 
@@ -101,6 +102,35 @@ export default function Login() {
     }
   };
 
+  const handleResendRegister = async () => {
+    if (resending) return;
+    setError('');
+    setResending(true);
+    try {
+      const res = await apiPost<{
+        ok: boolean;
+        delivery?: 'email' | 'device';
+        devCode?: string;
+      }>('/api/register/resend', { debtorEmail: email });
+      if (res.delivery === 'email') {
+        setNotice(`We sent a new verification code to ${email}. It expires in 10 minutes.`);
+      } else if (res.devCode) {
+        const sent = await sendCodeNotification(res.devCode, 'verification', 10);
+        setNotice(
+          sent
+            ? 'A new verification code was sent to this device. It expires in 10 minutes.'
+            : `Notifications are off. Enable them for Expo Go, or use this code: ${res.devCode}`
+        );
+      } else {
+        setNotice('A new verification code was sent.');
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not resend the code.');
+    } finally {
+      setResending(false);
+    }
+  };
+
   const handleVerify = async () => {
     if (loading) return;
     if (!/^\d{4}$/.test(code)) {
@@ -158,6 +188,9 @@ export default function Login() {
             <CodeInput value={code} onChange={setCode} autoFocus />
             {notice !== '' && error === '' && <T style={styles.notice}>{notice}</T>}
             {error !== '' && <T style={styles.error}>{error}</T>}
+            <Pressable onPress={() => void handleResendRegister()} disabled={resending} style={styles.resend}>
+              <T style={styles.link}>{resending ? 'Resending…' : 'Resend code'}</T>
+            </Pressable>
             <Button label={loading ? 'Verifying…' : 'Verify'} onPress={handleVerify} />
           </View>
         ) : (
@@ -242,6 +275,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   body: { paddingHorizontal: 22, paddingTop: 26 },
   forgot: { alignSelf: 'flex-end', marginBottom: 22 },
+  resend: { alignSelf: 'flex-start', marginBottom: 4 },
   link: { color: colors.forest, fontWeight: '600', fontSize: 13 },
   error: { color: colors.rust, fontSize: 13, lineHeight: 18, marginBottom: 14 },
   notice: { color: colors.forest, fontSize: 13, lineHeight: 18, marginBottom: 14 },
