@@ -116,13 +116,20 @@ export default function Calculator() {
       .catch(() => setError('Could not load the debt rates. Please try again.'));
   }, []);
 
-  const inputKey = `${debtType}|${bnplType}|${parseAmount(principal)}|${duration}|${studyEndDate}`;
-
   const durationOptions = useMemo(() => {
     if (!policies) return FALLBACK_BNPL_DURATIONS;
     if (debtType === 'PTPTN') return policies.ptptn.durationOptions;
     return policies.bnplProviders.find((p) => p.name === bnplType)?.durationOptions ?? FALLBACK_BNPL_DURATIONS;
   }, [policies, debtType, bnplType]);
+
+  const selectedDuration = useMemo(() => {
+    if (!durationOptions.length) return duration;
+    return durationOptions.includes(Number(duration))
+      ? String(Number(duration))
+      : String(durationOptions.includes(12) ? 12 : durationOptions[0]);
+  }, [duration, durationOptions]);
+
+  const inputKey = `${debtType}|${bnplType}|${parseAmount(principal)}|${selectedDuration}|${studyEndDate}`;
 
   const durationLabels = useMemo(
     () => durationOptions.map((months) => (debtType === 'PTPTN'
@@ -131,21 +138,14 @@ export default function Calculator() {
     [durationOptions, debtType]
   );
 
-  useEffect(() => {
-    if (!durationOptions.length) return;
-    if (!durationOptions.includes(Number(duration))) {
-      setDuration(String(durationOptions.includes(12) ? 12 : durationOptions[0]));
-    }
-  }, [durationOptions, duration]);
-
   const autoRate = useMemo(() => {
     if (!policies) return null;
     if (debtType === 'PTPTN') return policies.ptptn.annualRate;
     const provider = policies.bnplProviders.find((p) => p.name === bnplType);
     if (!provider) return null;
-    if (provider.freeDurations?.includes(Number(duration))) return 0;
+    if (provider.freeDurations?.includes(Number(selectedDuration))) return 0;
     return provider.annualRate;
-  }, [policies, debtType, bnplType, duration]);
+  }, [policies, debtType, bnplType, selectedDuration]);
 
   const freeOptionLabel = useMemo(() => {
     if (!policies) return '';
@@ -155,13 +155,13 @@ export default function Calculator() {
 
   const estimated = useMemo(() => {
     const value = parseAmount(principal);
-    const months = Number(duration);
+    const months = Number(selectedDuration);
     if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(months) || months < 1 || autoRate === null) {
       return null;
     }
     const total = value * (1 + (autoRate / 100) * (months / 12));
     return { principal: value, monthly: total / months, interest: total - value, total };
-  }, [principal, duration, autoRate]);
+  }, [principal, selectedDuration, autoRate]);
 
   const runCheck = useCallback(async (keepResult: boolean) => {
     const user = getUser();
@@ -170,7 +170,7 @@ export default function Calculator() {
       return;
     }
     const value = parseAmount(principal);
-    const months = Number(duration);
+    const months = Number(selectedDuration);
     if (!Number.isFinite(value) || value <= 0) {
       setError('Principal must be greater than 0.');
       return;
@@ -212,7 +212,7 @@ export default function Calculator() {
     } finally {
       setChecking(false);
     }
-  }, [bnplType, debtType, duration, inputKey, principal, router, studyEndDate]);
+  }, [bnplType, debtType, inputKey, principal, router, selectedDuration, studyEndDate]);
 
   useEffect(() => {
     resultRef.current = result;
@@ -336,7 +336,7 @@ export default function Calculator() {
           </View>
           <View style={{ flex: 1 }}>
             <T style={styles.stepTitle}>Enter the loan details</T>
-            <T style={styles.stepHint}>The system applies the provider's rate automatically.</T>
+            <T style={styles.stepHint}>The system applies the provider rate automatically.</T>
           </View>
         </View>
 
@@ -353,8 +353,8 @@ export default function Calculator() {
           label={debtType === 'PTPTN' ? 'Installment duration (months / years)' : 'Installment duration (months)'}
           options={durationLabels}
           value={debtType === 'PTPTN'
-            ? `${Number(duration)} months (${Number(duration) / 12} ${Number(duration) / 12 === 1 ? 'year' : 'years'})`
-            : `${Number(duration)} ${Number(duration) === 1 ? 'month' : 'months'}`}
+            ? `${Number(selectedDuration)} months (${Number(selectedDuration) / 12} ${Number(selectedDuration) / 12 === 1 ? 'year' : 'years'})`
+            : `${Number(selectedDuration)} ${Number(selectedDuration) === 1 ? 'month' : 'months'}`}
           onChange={(label) => {
             const months = Number(label.split(' ')[0]);
             if (Number.isInteger(months)) setDuration(String(months));

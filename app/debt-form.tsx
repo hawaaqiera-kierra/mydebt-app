@@ -228,12 +228,12 @@ export default function DebtForm() {
     [durationOptions, type]
   );
 
-  useEffect(() => {
-    if (!durationOptions.length) return;
-    if (!durationOptions.includes(Number(duration))) {
-      setDuration(String(durationOptions.includes(12) ? 12 : durationOptions[0]));
-    }
-  }, [durationOptions, duration]);
+  const selectedDuration = useMemo(() => {
+    if (!durationOptions.length) return duration;
+    return durationOptions.includes(Number(duration))
+      ? String(Number(duration))
+      : String(durationOptions.includes(12) ? 12 : durationOptions[0]);
+  }, [duration, durationOptions]);
 
   /** Rate comes from the backend policy; the form never lets the user type it. */
   const autoRate = useMemo(() => {
@@ -241,9 +241,9 @@ export default function DebtForm() {
     if (type === 'PTPTN') return policies.ptptn.annualRate;
     const provider = policies.bnplProviders.find((p) => p.name === bnplType);
     if (!provider) return null;
-    if (provider.freeDurations?.includes(Number(duration))) return 0;
+    if (provider.freeDurations?.includes(Number(selectedDuration))) return 0;
     return provider.annualRate;
-  }, [policies, type, bnplType, duration]);
+  }, [policies, type, bnplType, selectedDuration]);
 
   const policyFreeOption = useMemo(() => {
     if (!policies) return '';
@@ -261,23 +261,23 @@ export default function DebtForm() {
   /** Estimated total/monthly payment for the summary card. */
   const expectedPayment = useMemo(() => {
     const principalValue = Number(principal);
-    const months = Number(duration);
+    const months = Number(selectedDuration);
     if (!Number.isFinite(principalValue) || principalValue <= 0 || !Number.isFinite(months) || months < 1 || autoRate === null) {
       return null;
     }
     const total = principalValue * (1 + (autoRate / 100) * (months / 12));
     return { monthly: total / months, total };
-  }, [principal, duration, autoRate]);
+  }, [principal, selectedDuration, autoRate]);
 
   /** First/final payment preview, including the skipped-month edge case. */
   const schedule = useMemo(() => {
-    const months = Number(duration);
+    const months = Number(selectedDuration);
     if (!Number.isFinite(months) || months < 1 || dueDay < 1 || dueDay > 31) return null;
     const first = firstPaymentDate(startDate, dueDay);
     if (!first) return null;
     const final = dateWithDay(first.getFullYear(), first.getMonth() + months - 1, dueDay);
     return { first, final, skippedMonth: first.getMonth() !== parseDateInput(startDate)?.getMonth() };
-  }, [startDate, duration, dueDay]);
+  }, [startDate, selectedDuration, dueDay]);
 
   /**
    * Creates or updates a debt. Add mode re-checks the profile gate; edit mode
@@ -343,7 +343,7 @@ export default function DebtForm() {
       monthly.trim() === '' && expectedPayment
         ? round2(expectedPayment.monthly)
         : Number(monthly);
-    const durationNum = Number(duration);
+    const durationNum = Number(selectedDuration);
     const reminderDays =
       reminderOption === '3 days before'
         ? 3
@@ -482,7 +482,7 @@ export default function DebtForm() {
             </Row>
             <Row>
               <T style={styles.readLabel}>Duration</T>
-              <T mono style={styles.readValue}>{formatDurationLabel(Number(duration), type)}</T>
+              <T mono style={styles.readValue}>{formatDurationLabel(Number(selectedDuration), type)}</T>
             </Row>
             {type === 'PTPTN' && (
               <Row>
@@ -590,7 +590,7 @@ export default function DebtForm() {
       <SelectField
         label={type === 'PTPTN' ? 'Installment duration (months / years)' : 'Installment duration (months)'}
         options={durationLabels}
-        value={formatDurationLabel(Number(duration), type)}
+        value={formatDurationLabel(Number(selectedDuration), type)}
         onChange={(label) => {
           const months = Number(label.split(' ')[0]);
           if (Number.isInteger(months)) setDuration(String(months));
@@ -615,7 +615,7 @@ export default function DebtForm() {
         <T style={styles.scheduleTitle}>Payment summary</T>
         <Row>
           <T style={styles.summaryLabel}>Installment duration</T>
-          <T mono style={styles.summaryValue}>{formatDurationLabel(Number(duration), type)}</T>
+          <T mono style={styles.summaryValue}>{formatDurationLabel(Number(selectedDuration), type)}</T>
         </Row>
         <Row>
           <T style={styles.summaryLabel}>Rate applied by system</T>
