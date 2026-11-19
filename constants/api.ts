@@ -6,7 +6,7 @@
 const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 export const API_URL = (configuredApiUrl || "http://127.0.0.1:3001").replace(
   /\/+$/,
-  ""
+  "",
 );
 
 // Render free services can take a while to wake up. 45 seconds avoids a false
@@ -30,7 +30,7 @@ type RequestOptions = {
  */
 async function apiRequest<R>(
   path: string,
-  { method, body }: RequestOptions
+  { method, body }: RequestOptions,
 ): Promise<R> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -106,7 +106,7 @@ export type Debt = {
   reminderDaysBefore: number;
   notes: string | null;
   status: string; // 'active' | 'paid' | 'deleted'
-  bnplProvider: string | null; // BNPL only: SPayLater / Atome / GrabPayLater
+  bnplType: string | null; // BNPL only: SPayLater / Atome / GrabPayLater
   lateCharge?: string | number | null; // BNPL numeric late charge from backend policy
   penalty?: string | null; // Human-readable consequence from backend policy
   institutionName?: string | null; // PTPTN only
@@ -118,8 +118,8 @@ export type Debt = {
     label: string;
   };
   created_at?: string; // used for sorting and report projections
-  currentPaymentStatus?: 'completed' | 'pending' | 'overdue' | null;
-  paymentStatusByMonth?: Record<string, 'completed' | 'pending' | 'overdue'>;
+  currentPaymentStatus?: "completed" | "pending" | "overdue" | null;
+  paymentStatusByMonth?: Record<string, "completed" | "pending" | "overdue">;
   paymentDatesByMonth?: Record<string, string | null>;
   latePreview?: LatePreview;
 };
@@ -131,7 +131,7 @@ export type Payment = {
   paymentDate: string | null;
   paymentTime: string | null;
   scheduledDate?: string | null;
-  paymentStatus: 'completed' | 'pending' | 'overdue';
+  paymentStatus: "completed" | "pending" | "overdue";
   debtName?: string;
   baseAmount?: number;
   lateFee?: number;
@@ -192,7 +192,7 @@ export type CalendarEvent = {
   debtID: number;
   debtName: string;
   debtType: string;
-  bnplProvider: string | null;
+  bnplType: string | null;
   day: number;
   date: string;
   amount: number;

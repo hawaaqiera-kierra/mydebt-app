@@ -106,7 +106,7 @@ export default function DebtList() {
                     <View style={styles.metaRow}>
                       <DebtTypePill debtType={d.debtType} />
                       <T style={styles.metaText}>
-                        {d.debtType === 'BNPL' && d.bnplProvider ? `${d.bnplProvider} · ` : ''}
+                        {d.debtType === 'BNPL' && d.bnplType ? `${d.bnplType} · ` : ''}
                         Due day {d.dueDate}
                       </T>
                     </View>

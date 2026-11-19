@@ -99,7 +99,7 @@ export default function Calculator() {
   const router = useRouter();
   const [policies, setPolicies] = useState<DebtPolicies | null>(null);
   const [debtType, setDebtType] = useState('BNPL');
-  const [bnplProvider, setBnplProvider] = useState('SPayLater');
+  const [bnplType, setBnplType] = useState('SPayLater');
   const [principal, setPrincipal] = useState('');
   const [duration, setDuration] = useState('12');
   const [studyEndDate, setStudyEndDate] = useState('');
@@ -116,13 +116,13 @@ export default function Calculator() {
       .catch(() => setError('Could not load the debt rates. Please try again.'));
   }, []);
 
-  const inputKey = `${debtType}|${bnplProvider}|${parseAmount(principal)}|${duration}|${studyEndDate}`;
+  const inputKey = `${debtType}|${bnplType}|${parseAmount(principal)}|${duration}|${studyEndDate}`;
 
   const durationOptions = useMemo(() => {
     if (!policies) return FALLBACK_BNPL_DURATIONS;
     if (debtType === 'PTPTN') return policies.ptptn.durationOptions;
-    return policies.bnplProviders.find((p) => p.name === bnplProvider)?.durationOptions ?? FALLBACK_BNPL_DURATIONS;
-  }, [policies, debtType, bnplProvider]);
+    return policies.bnplProviders.find((p) => p.name === bnplType)?.durationOptions ?? FALLBACK_BNPL_DURATIONS;
+  }, [policies, debtType, bnplType]);
 
   const durationLabels = useMemo(
     () => durationOptions.map((months) => (debtType === 'PTPTN'
@@ -141,17 +141,17 @@ export default function Calculator() {
   const autoRate = useMemo(() => {
     if (!policies) return null;
     if (debtType === 'PTPTN') return policies.ptptn.annualRate;
-    const provider = policies.bnplProviders.find((p) => p.name === bnplProvider);
+    const provider = policies.bnplProviders.find((p) => p.name === bnplType);
     if (!provider) return null;
     if (provider.freeDurations?.includes(Number(duration))) return 0;
     return provider.annualRate;
-  }, [policies, debtType, bnplProvider, duration]);
+  }, [policies, debtType, bnplType, duration]);
 
   const freeOptionLabel = useMemo(() => {
     if (!policies) return '';
     if (debtType === 'PTPTN') return policies.ptptn.freeOptionLabel ?? '';
-    return policies.bnplProviders.find((p) => p.name === bnplProvider)?.freeOptionLabel ?? '';
-  }, [policies, debtType, bnplProvider]);
+    return policies.bnplProviders.find((p) => p.name === bnplType)?.freeOptionLabel ?? '';
+  }, [policies, debtType, bnplType]);
 
   const estimated = useMemo(() => {
     const value = parseAmount(principal);
@@ -195,7 +195,7 @@ export default function Calculator() {
       const query = [
         `debtorID=${user.debtorID}`,
         `debtType=${encodeURIComponent(debtType)}`,
-        `bnplType=${encodeURIComponent(debtType === 'BNPL' ? bnplProvider : '')}`,
+        `bnplType=${encodeURIComponent(debtType === 'BNPL' ? bnplType : '')}`,
         `principalAmount=${encodeURIComponent(String(value))}`,
         `installmentDuration=${months}`,
         ...(debtType === 'PTPTN' ? [`studyEndDate=${encodeURIComponent(studyEndDate)}`] : []),
@@ -212,7 +212,7 @@ export default function Calculator() {
     } finally {
       setChecking(false);
     }
-  }, [bnplProvider, debtType, duration, inputKey, principal, router, studyEndDate]);
+  }, [bnplType, debtType, duration, inputKey, principal, router, studyEndDate]);
 
   useEffect(() => {
     resultRef.current = result;
@@ -312,11 +312,11 @@ export default function Calculator() {
             <T style={styles.inputLabel}>BNPL provider</T>
             <View style={styles.chipWrap}>
               {BNPL_PROVIDERS.map((provider) => {
-                const active = bnplProvider === provider;
+                const active = bnplType === provider;
                 return (
                   <Pressable
                     key={provider}
-                    onPress={() => setBnplProvider(provider)}
+                    onPress={() => setBnplType(provider)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     style={[styles.chip, active && styles.chipActive]}>

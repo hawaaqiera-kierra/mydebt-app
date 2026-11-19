@@ -137,7 +137,7 @@ function latePolicy(debt: Debt) {
   if (debt.debtType === 'PTPTN') {
     return ['Your CCRIS record will be affected if you pay late.'];
   }
-  switch (debt.bnplProvider) {
+  switch (debt.bnplType) {
     case 'SPayLater':
       return ['Your SPayLater account will be frozen.', 'A RM10 late fee will be charged.'];
     case 'Atome':
@@ -277,7 +277,7 @@ export default function DebtView() {
               <DebtIcon debtType={debt.debtType} size={44} />
               <View style={{ flex: 1 }}>
                 <Eyebrow style={{ color: 'rgba(255,255,255,0.62)' }}>
-                  {debt.debtType === 'PTPTN' ? 'PTPTN' : `BNPL · ${debt.bnplProvider ?? '—'}`}
+                  {debt.debtType === 'PTPTN' ? 'PTPTN' : `BNPL · ${debt.bnplType ?? '—'}`}
                 </Eyebrow>
                 <T serif style={{ fontSize: 24, fontWeight: '600', marginTop: 4, color: colors.white }}>
                   {debt.debtName}

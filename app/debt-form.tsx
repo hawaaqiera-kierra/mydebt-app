@@ -144,7 +144,7 @@ export default function DebtForm() {
 
   const [name, setName] = useState('');
   const [type, setType] = useState('BNPL');
-  const [bnplProvider, setBnplProvider] = useState('SPayLater');
+  const [bnplType, setBnplType] = useState('SPayLater');
   const [principal, setPrincipal] = useState('');
   const [monthly, setMonthly] = useState('');
   const [dueDay, setDueDay] = useState(15);
@@ -194,7 +194,7 @@ export default function DebtForm() {
         .then(({ debt }) => {
           setName(debt.debtName);
           setType(debt.debtType);
-          setBnplProvider(debt.bnplProvider ?? 'SPayLater');
+          setBnplType(debt.bnplType ?? 'SPayLater');
           setPrincipal(String(Number(debt.principalAmount ?? 0)));
           setMonthly(String(Number(debt.monthlyInstallment ?? 0)));
           setDueDay(Number(debt.dueDate ?? 15));
@@ -219,9 +219,9 @@ export default function DebtForm() {
       return FALLBACK_BNPL_DURATIONS;
     }
     if (type === 'PTPTN') return policies.ptptn.durationOptions;
-    const provider = policies.bnplProviders.find((item) => item.name === bnplProvider);
+    const provider = policies.bnplProviders.find((item) => item.name === bnplType);
     return provider?.durationOptions ?? FALLBACK_BNPL_DURATIONS;
-  }, [policies, type, bnplProvider]);
+  }, [policies, type, bnplType]);
 
   const durationLabels = useMemo(
     () => durationOptions.map((months) => formatDurationLabel(months, type)),
@@ -239,17 +239,17 @@ export default function DebtForm() {
   const autoRate = useMemo(() => {
     if (!policies) return null;
     if (type === 'PTPTN') return policies.ptptn.annualRate;
-    const provider = policies.bnplProviders.find((p) => p.name === bnplProvider);
+    const provider = policies.bnplProviders.find((p) => p.name === bnplType);
     if (!provider) return null;
     if (provider.freeDurations?.includes(Number(duration))) return 0;
     return provider.annualRate;
-  }, [policies, type, bnplProvider, duration]);
+  }, [policies, type, bnplType, duration]);
 
   const policyFreeOption = useMemo(() => {
     if (!policies) return '';
     if (type === 'PTPTN') return policies.ptptn.freeOptionLabel ?? '';
-    return policies.bnplProviders.find((p) => p.name === bnplProvider)?.freeOptionLabel ?? '';
-  }, [policies, type, bnplProvider]);
+    return policies.bnplProviders.find((p) => p.name === bnplType)?.freeOptionLabel ?? '';
+  }, [policies, type, bnplType]);
 
   const waiverDeadline = useMemo(() => {
     if (type !== 'PTPTN' || !studyEndDate) return null;
@@ -412,7 +412,7 @@ export default function DebtForm() {
         debtorID: user.debtorID,
         debtName: name.trim(),
         debtType: type,
-        bnplType: type === 'BNPL' ? bnplProvider : null,
+        bnplType: type === 'BNPL' ? bnplType : null,
         institutionName: type === 'PTPTN' ? institutionName.trim() : null,
         studyLevel: type === 'PTPTN' ? studyLevel : null,
         studyEndDate: type === 'PTPTN' ? studyEndDate : null,
@@ -454,7 +454,7 @@ export default function DebtForm() {
             <Row>
               <T style={styles.readLabel}>Type</T>
               <T mono style={styles.readValue}>
-                {type === 'PTPTN' ? 'PTPTN' : `BNPL · ${bnplProvider}`}
+                {type === 'PTPTN' ? 'PTPTN' : `BNPL · ${bnplType}`}
               </T>
             </Row>
             <Row>
@@ -555,7 +555,7 @@ export default function DebtForm() {
 
       <SelectField label="Debt type" options={DEBT_TYPES} value={type} onChange={setType} />
       {type === 'BNPL' && (
-        <SelectField label="BNPL provider" options={BNPL_PROVIDERS} value={bnplProvider} onChange={setBnplProvider} />
+        <SelectField label="BNPL provider" options={BNPL_PROVIDERS} value={bnplType} onChange={setBnplType} />
       )}
       {type === 'PTPTN' && (
         <>
