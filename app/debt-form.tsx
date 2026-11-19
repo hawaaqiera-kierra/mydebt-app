@@ -300,6 +300,20 @@ export default function DebtForm() {
           : reminderOption === '7 days before'
             ? 7
             : Number(customReminder.split(' ')[0]);
+      const editPrincipal = Number(principal);
+      const editDuration = Number(selectedDuration);
+      if (!Number.isFinite(editPrincipal) || editPrincipal <= 0) {
+        setError('Principal must be greater than 0.');
+        return;
+      }
+      if (!Number.isInteger(editDuration) || editDuration < 1) {
+        setError('Please choose the duration.');
+        return;
+      }
+      if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) {
+        setError('Due date must be between 1 and 31.');
+        return;
+      }
       if (!Number.isInteger(editReminderDays) || editReminderDays < 1 || editReminderDays > 14) {
         setError('Custom reminder must be between 1 and 14 days before the due date.');
         return;
@@ -308,16 +322,15 @@ export default function DebtForm() {
         setError('Please enter the institution name for PTPTN.');
         return;
       }
-      if (type === 'PTPTN' && !studyEndDate) {
-        setError('Please enter your PTPTN study end date.');
-        return;
-      }
 
       setSaving(true);
       setError('');
       try {
         await apiPost<{ debt: Debt }>(`/api/debts/${debtId}`, {
           debtorID: user.debtorID,
+          principalAmount: editPrincipal,
+          dueDate: dueDay,
+          installmentDuration: editDuration,
           reminderDaysBefore: editReminderDays,
           notes: notes.trim() || null,
           ...(type === 'PTPTN'
@@ -442,7 +455,7 @@ export default function DebtForm() {
       {debtId ? (
         <>
           <T style={{ fontSize: 13, color: colors.inkSoft, marginTop: 6, marginBottom: 18, lineHeight: 20 }}>
-            You can update the reminder, notes and PTPTN details. Other details are shown for reference only.
+            You can update the principal amount, duration, due date, reminder, notes and PTPTN details. The type and start date are shown for reference only.
           </T>
 
           <SectionTitle first>Debt details</SectionTitle>
@@ -458,10 +471,6 @@ export default function DebtForm() {
               </T>
             </Row>
             <Row>
-              <T style={styles.readLabel}>Principal amount</T>
-              <T mono style={styles.readValue}>{formatRM(Number(principal || 0), 2)}</T>
-            </Row>
-            <Row>
               <T style={styles.readLabel}>Monthly payment</T>
               <T mono style={styles.readValue}>{formatRM(Number(monthly || 0), 2)}</T>
             </Row>
@@ -473,17 +482,6 @@ export default function DebtForm() {
               <T style={styles.readLabel}>Start date</T>
               <T mono style={styles.readValue}>{startDisplay}</T>
             </Row>
-            <Row>
-              <T style={styles.readLabel}>Due date</T>
-              <T mono style={styles.readValue}>
-                {dueDay}
-                {ordinalSuffix(dueDay)} of each month
-              </T>
-            </Row>
-            <Row>
-              <T style={styles.readLabel}>Duration</T>
-              <T mono style={styles.readValue}>{formatDurationLabel(Number(selectedDuration), type)}</T>
-            </Row>
             {type === 'PTPTN' && (
               <Row>
                 <T style={styles.readLabel}>Study end date</T>
@@ -493,6 +491,29 @@ export default function DebtForm() {
           </ListCard>
 
           <SectionTitle>Update details</SectionTitle>
+          <Field
+            label="Principal amount"
+            placeholder="RM 0.00"
+            value={principal}
+            onChangeText={setPrincipal}
+            keyboardType="decimal-pad"
+          />
+
+          <SelectField
+            label={type === 'PTPTN' ? 'Installment duration (months / years)' : 'Installment duration (months)'}
+            options={durationLabels}
+            value={formatDurationLabel(Number(selectedDuration), type)}
+            onChange={(label) => {
+              const months = Number(label.split(' ')[0]);
+              if (Number.isInteger(months)) setDuration(String(months));
+            }}
+          />
+          <T style={styles.reminderHint}>
+            Changing the principal or duration recalculates the monthly payment.
+          </T>
+
+          <DayOfMonthField label="Due date (day of month)" value={dueDay} onChange={setDueDay} />
+
           <SelectField
             label="Reminder"
             options={REMINDER_OPTIONS}
