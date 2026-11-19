@@ -33,7 +33,7 @@ export default function UpdateFinances() {
       .finally(() => setLoading(false));
   }, [router]);
 
-  const save = async () => {
+  const updateFinances = async () => {
     const current = getUser();
     if (!current) return;
     const cleanIncome = income.replace(/,/g, '').trim();
@@ -107,7 +107,7 @@ export default function UpdateFinances() {
           <Button
             label={saving ? 'Saving…' : 'Save finances'}
             style={{ marginTop: 8 }}
-            onPress={save}
+            onPress={updateFinances}
             disabled={saving}
           />
         </Card>

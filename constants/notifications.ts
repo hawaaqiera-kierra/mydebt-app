@@ -2,7 +2,7 @@
  * Local notification helpers.
  *
  * Reminder flow:
- * 1. Home calls syncDebtReminders() with active debts + payment history.
+ * 1. Home calls scheduleReminder() with active debts + payment history.
  * 2. This file schedules "before due", "due today" and overdue follow-ups.
  * 3. A payment cancels that debt's reminder for the paid month.
  *
@@ -210,7 +210,7 @@ export async function clearOldDebtReminders() {
 }
 
 /** Cancels reminders for one debt/month after a payment has been logged. */
-export async function cancelDebtMonthReminders(debtID: number, dueMonth: string) {
+export async function cancelPaidReminder(debtID: number, dueMonth: string) {
   if (Platform.OS === 'web') return;
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
@@ -259,7 +259,7 @@ export function buildReminderMessage(
  * Months that already have a logged payment are skipped.
  * iOS allows up to 64 pending notifications, so only the soonest 60 are kept.
  */
-export async function syncDebtReminders(debts: Debt[], paymentHistory: Payment[] = []) {
+export async function scheduleReminder(debts: Debt[], paymentHistory: Payment[] = []) {
   if (Platform.OS === 'web') return 0;
 
   try {

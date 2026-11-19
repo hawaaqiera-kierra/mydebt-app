@@ -31,7 +31,7 @@ export default function Priority() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
+  const calculatePaymentPriority = useCallback(async () => {
     const user = getUser();
     if (!user) {
       router.replace('/login');
@@ -52,8 +52,8 @@ export default function Priority() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      calculatePaymentPriority();
+    }, [calculatePaymentPriority])
   );
 
   const selectMode = (next: number) => {
@@ -79,7 +79,7 @@ export default function Priority() {
       ) : error !== '' ? (
         <Card style={styles.errorCard}>
           <T style={styles.error}>{error}</T>
-          <Pressable onPress={() => void load()} accessibilityRole="button">
+          <Pressable onPress={() => void calculatePaymentPriority()} accessibilityRole="button">
             <T style={styles.retry}>Retry</T>
           </Pressable>
         </Card>

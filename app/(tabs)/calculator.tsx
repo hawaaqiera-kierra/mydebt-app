@@ -108,7 +108,7 @@ export default function Calculator() {
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
   const resultRef = useRef<CalculatorResult | null>(null);
-  const runCheckRef = useRef<() => void>(() => {});
+  const checkAffordabilityRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     apiGet<DebtPolicies>('/api/debt-policies')
@@ -163,7 +163,7 @@ export default function Calculator() {
     return { principal: value, monthly: total / months, interest: total - value, total };
   }, [principal, selectedDuration, autoRate]);
 
-  const runCheck = useCallback(async (keepResult: boolean) => {
+  const checkAffordability = useCallback(async (keepResult: boolean) => {
     const user = getUser();
     if (!user) {
       router.replace('/login');
@@ -219,15 +219,15 @@ export default function Calculator() {
   }, [result]);
 
   useEffect(() => {
-    runCheckRef.current = () => {
-      void runCheck(true);
+    checkAffordabilityRef.current = () => {
+      void checkAffordability(true);
     };
-  }, [runCheck]);
+  }, [checkAffordability]);
 
   useFocusEffect(
     useCallback(() => {
       if (resultRef.current) {
-        runCheckRef.current();
+        checkAffordabilityRef.current();
       }
     }, [])
   );
@@ -421,7 +421,7 @@ export default function Calculator() {
 
       <Button
         label={checking ? 'Checking…' : 'Check affordability'}
-        onPress={() => void runCheck(false)}
+        onPress={() => void checkAffordability(false)}
         disabled={checking || autoRate === null}
       />
 

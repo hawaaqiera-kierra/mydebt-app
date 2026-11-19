@@ -21,7 +21,7 @@ import {
 import { useSuccessToast } from '../components/success-toast';
 import { apiGet, apiPost, CalendarResult, Debt, Payment } from '../constants/api';
 import { colors, formatRM } from '../constants/mydebt';
-import { cancelDebtMonthReminders, monthKey } from '../constants/notifications';
+import { cancelPaidReminder, monthKey } from '../constants/notifications';
 import { getUser } from '../constants/session';
 
 function today() {
@@ -129,7 +129,7 @@ export default function PaymentTracker() {
   const [saving, setSaving] = useState(false);
 
   /** Loads active debts and this month's calendar to know what is already paid. */
-  const load = useCallback(async () => {
+  const viewPaymentHistory = useCallback(async () => {
     const user = getUser();
     if (!user) {
       router.replace('/login');
@@ -155,8 +155,8 @@ export default function PaymentTracker() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      viewPaymentHistory();
+    }, [viewPaymentHistory])
   );
 
   /** Opens the confirmation dialog and stores the debt being paid. */
@@ -181,7 +181,7 @@ export default function PaymentTracker() {
    * Logs the payment, then cancels that debt/month's local reminders.
    * A 409 from the backend means a payment already exists for this month.
    */
-  const submitPayment = async (debt: Debt) => {
+  const logPayment = async (debt: Debt) => {
     const user = getUser();
     if (!user) return;
     const value = paymentAmount(debt);
@@ -208,11 +208,11 @@ export default function PaymentTracker() {
       });
 
       setPending(null);
-      void cancelDebtMonthReminders(debt.debtID, monthKey(new Date()));
+      void cancelPaidReminder(debt.debtID, monthKey(new Date()));
       if (!res.late) {
         showSuccess('Your Debt Payment Successfully Logged');
       }
-      await load();
+      await viewPaymentHistory();
 
       if (res.late) {
         setLateInfo({
@@ -251,6 +251,9 @@ export default function PaymentTracker() {
     }
     return debt.currentPaymentStatus ?? (monthFilter === 'all' ? 'pending' : null);
   };
+  /** SDD method: filterPaymentStatus(). */
+  const filterPaymentStatus = (debt: Debt) =>
+    statusFilter === 'all' || statusFor(debt) === statusFilter;
   const monthDebts =
     monthFilter === 'previous'
       ? debts.filter((debt) => Boolean(debt.paymentStatusByMonth?.[previousMonthKey]))
@@ -261,9 +264,7 @@ export default function PaymentTracker() {
               Boolean(dueDateForMonth(debt, nextMonthDate.getFullYear(), nextMonthDate.getMonth()))
             )
           : activeDebts;
-  const visibleDebts = monthDebts.filter(
-    (debt) => statusFilter === 'all' || statusFor(debt) === statusFilter
-  );
+  const visibleDebts = monthDebts.filter(filterPaymentStatus);
   const orderedDebts = [...visibleDebts].sort((a, b) => {
     const statusRank = (debt: Debt) => {
       const status = statusFor(debt);
@@ -510,7 +511,7 @@ export default function PaymentTracker() {
           { label: 'Cancel', variant: 'ghost', onPress: closeConfirm },
           {
             label: 'Confirm payment',
-            onPress: () => void submitPayment(pending as Debt),
+            onPress: () => void logPayment(pending as Debt),
           },
         ]}
       />

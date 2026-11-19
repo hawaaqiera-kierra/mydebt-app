@@ -39,7 +39,7 @@ async function getSeenKeys(debtorID: number): Promise<string[]> {
 }
 
 /** Replaces the seen list with the keys currently shown on the Reminders page. */
-export async function markRemindersSeen(debtorID: number, keys: string[]): Promise<void> {
+export async function markNotificationRead(debtorID: number, keys: string[]): Promise<void> {
   try {
     await AsyncStorage.setItem(
       storageKey(debtorID),

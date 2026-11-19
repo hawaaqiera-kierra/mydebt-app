@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmDialog, DebtIcon, DebtTypePill, Pill, Stamp, T, useLightStatusBar } from '../../components/mydebt-ui';
 import { apiGet, CalendarResult, DtiResult, Debt, PriorityResult, RemindersResult, ReportResult, User } from '../../constants/api';
 import { colors, dtiLevelFromValue, formatRM, radius } from '../../constants/mydebt';
-import { syncDebtReminders, monthKey } from '../../constants/notifications';
+import { scheduleReminder, monthKey } from '../../constants/notifications';
 import { hasUnseenReminders, reminderKey } from '../../constants/reminder-seen';
 import { getUser, isProfileComplete } from '../../constants/session';
 
@@ -119,7 +119,7 @@ export default function Dashboard() {
       setReport(reportRes);
       const reminderKeys = (remindersRes.reminders ?? []).map(reminderKey);
       setHasNewReminders(await hasUnseenReminders(current.debtorID, reminderKeys));
-      void syncDebtReminders(
+      void scheduleReminder(
         debtsRes.debts ?? [],
         reportRes.paymentHistory ?? []
       );

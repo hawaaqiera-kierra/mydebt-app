@@ -8,7 +8,7 @@ import { AppScreen, Card, T } from '../components/mydebt-ui';
 import { apiGet, RemindersResult } from '../constants/api';
 import { buildReminderMessage, REMINDER_TITLE } from '../constants/notifications';
 import { colors, radius } from '../constants/mydebt';
-import { markRemindersSeen, reminderKey } from '../constants/reminder-seen';
+import { markNotificationRead, reminderKey } from '../constants/reminder-seen';
 import { getUser } from '../constants/session';
 
 type NotificationMessage = {
@@ -23,7 +23,7 @@ export default function Notifications() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
+  const getReminders = useCallback(async () => {
     const user = getUser();
     if (!user) return;
     setLoading(true);
@@ -46,7 +46,7 @@ export default function Notifications() {
 
       // Opening this page counts as reading the current notifications, so the
       // Home bell dot is cleared the next time Home regains focus.
-      await markRemindersSeen(user.debtorID, rawReminders.map(reminderKey));
+      await markNotificationRead(user.debtorID, rawReminders.map(reminderKey));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
@@ -56,8 +56,8 @@ export default function Notifications() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      getReminders();
+    }, [getReminders])
   );
 
   return (

@@ -30,7 +30,7 @@ export default function DebtList() {
   const [error, setError] = useState('');
   const [profilePromptVisible, setProfilePromptVisible] = useState(false);
 
-  const load = useCallback(async () => {
+  const listDebts = useCallback(async () => {
     const user = getUser();
     if (!user) {
       router.replace('/login');
@@ -50,8 +50,8 @@ export default function DebtList() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      listDebts();
+    }, [listDebts])
   );
 
   const active = debts.filter((d) => d.status === 'active');

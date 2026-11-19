@@ -171,7 +171,7 @@ export default function DebtView() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
+  const viewDebt = useCallback(async () => {
     const user = getUser();
     if (!user) {
       router.replace('/login');
@@ -211,11 +211,11 @@ export default function DebtView() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      viewDebt();
+    }, [viewDebt])
   );
 
-  const doCancel = async () => {
+  const cancelDebt = async () => {
     const user = getUser();
     if (!user || !debt) return;
     setCancelVisible(false);
@@ -232,7 +232,7 @@ export default function DebtView() {
     }
   };
 
-  const cancelDebt = () => setCancelVisible(true);
+  const openCancelDebt = () => setCancelVisible(true);
   const isPaid = debt?.status === 'paid';
   const completedHistory = history.filter((payment) => payment.paymentStatus === 'completed');
   const now = new Date();
@@ -470,7 +470,7 @@ export default function DebtView() {
                 label={canceling ? 'Cancelling…' : 'Cancel debt'}
                 variant="danger"
                 style={{ flex: 1 }}
-                onPress={cancelDebt}
+                onPress={openCancelDebt}
                 disabled={canceling}
               />
             </View>
@@ -489,7 +489,7 @@ export default function DebtView() {
               onClose={() => setCancelVisible(false)}
               horizontal
               actions={[
-                { label: 'Cancel', variant: 'danger', onPress: () => void doCancel() },
+                { label: 'Cancel', variant: 'danger', onPress: () => void cancelDebt() },
                 { label: 'Keep', variant: 'ghost', onPress: () => setCancelVisible(false) },
               ]}
             />

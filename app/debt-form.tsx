@@ -279,21 +279,14 @@ export default function DebtForm() {
     return { first, final, skippedMonth: first.getMonth() !== parseDateInput(startDate)?.getMonth() };
   }, [startDate, selectedDuration, dueDay]);
 
-  /**
-   * Creates or updates a debt. Add mode re-checks the profile gate; edit mode
-   * only sends the fields the backend allows to change.
-   */
-  const save = async () => {
+  /** SDD method: updateDebt(). Edit mode only. */
+  const updateDebt = async () => {
     const user = getUser();
     if (!user) {
       router.replace('/login');
       return;
     }
-    if (!debtId && !profileReady) {
-      setProfilePromptVisible(true);
-      return;
-    }
-    if (debtId) {
+    if (!debtId) return;
       const editReminderDays =
         reminderOption === '3 days before'
           ? 3
@@ -344,9 +337,19 @@ export default function DebtForm() {
       } finally {
         setSaving(false);
       }
+  };
+
+  /** SDD method: addDebt(). Add mode only. */
+  const addDebt = async () => {
+    const user = getUser();
+    if (!user) {
+      router.replace('/login');
       return;
     }
-
+    if (!profileReady) {
+      setProfilePromptVisible(true);
+      return;
+    }
     if (!name.trim()) {
       setError('Please enter a debt name.');
       return;
@@ -445,6 +448,14 @@ export default function DebtForm() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const saveDebt = () => {
+    if (debtId) {
+      void updateDebt();
+      return;
+    }
+    void addDebt();
   };
 
   const startDateObject = parseDateInput(startDate);
@@ -555,7 +566,7 @@ export default function DebtForm() {
             <T style={{ color: colors.rust, fontSize: 13, lineHeight: 18, marginTop: 6 }}>{error}</T>
           )}
 
-          <Button label={saving ? 'Saving…' : 'Save Changes'} style={{ marginTop: 8 }} onPress={save} />
+          <Button label={saving ? 'Saving…' : 'Save Changes'} style={{ marginTop: 8 }} onPress={saveDebt} />
         </>
       ) : (
         <>
@@ -712,7 +723,7 @@ export default function DebtForm() {
 
       {error !== '' && <T style={{ color: colors.rust, fontSize: 13, lineHeight: 18, marginTop: 6 }}>{error}</T>}
 
-      <Button label={saving ? 'Saving…' : 'Save'} style={{ marginTop: 8 }} onPress={save} />
+      <Button label={saving ? 'Saving…' : 'Save'} style={{ marginTop: 8 }} onPress={saveDebt} />
         </>
       )}
 

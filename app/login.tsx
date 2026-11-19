@@ -38,7 +38,7 @@ export default function Login() {
     setConfirm('');
   };
 
-  const handleLogin = async () => {
+  const login = async () => {
     if (loading) return;
     if (!email.trim() || !password) {
       setError('Please enter your email and password.');
@@ -62,7 +62,7 @@ export default function Login() {
     }
   };
 
-  const handleRegister = async () => {
+  const registerAccount = async () => {
     if (loading) return;
     if (!name.trim() || !email.trim() || !password) {
       setError('Please fill in all the fields.');
@@ -112,7 +112,7 @@ export default function Login() {
     }
   };
 
-  const handleResendRegister = async () => {
+  const resendVerificationCode = async () => {
     if (resending) return;
     setError('');
     setResending(true);
@@ -141,7 +141,7 @@ export default function Login() {
     }
   };
 
-  const handleVerify = async () => {
+  const verifyAccount = async () => {
     if (loading) return;
     if (!/^\d{4}$/.test(code)) {
       setError('Enter the 4-digit code.');
@@ -210,7 +210,7 @@ export default function Login() {
                 </View>
               )}
               <Pressable
-                onPress={() => void handleResendRegister()}
+                onPress={() => void resendVerificationCode()}
                 disabled={resending}
                 style={styles.resend}
                 hitSlop={10}
@@ -219,7 +219,7 @@ export default function Login() {
               </Pressable>
               <Button
                 label={loading ? 'Verifying…' : 'Verify'}
-                onPress={handleVerify}
+                onPress={verifyAccount}
                 disabled={loading}
               />
             </Card>
@@ -264,7 +264,7 @@ export default function Login() {
                 autoComplete={isLogin ? 'current-password' : 'new-password'}
                 textContentType={isLogin ? 'password' : 'newPassword'}
                 returnKeyType={isLogin ? 'go' : 'next'}
-                onSubmitEditing={isLogin ? () => void handleLogin() : undefined}
+                onSubmitEditing={isLogin ? () => void login() : undefined}
               />
 
               {!isLogin && (
@@ -277,7 +277,7 @@ export default function Login() {
                     autoComplete="new-password"
                     textContentType="newPassword"
                     returnKeyType="go"
-                    onSubmitEditing={() => void handleRegister()}
+                    onSubmitEditing={() => void registerAccount()}
                   />
                   <T style={styles.passwordHint}>Use at least 8 characters.</T>
                 </>
@@ -309,14 +309,14 @@ export default function Login() {
               {isLogin ? (
                 <Button
                   label={loading ? 'Logging in…' : 'Log in'}
-                  onPress={handleLogin}
+                  onPress={login}
                   disabled={loading}
                 />
               ) : (
                 <Button
                   label={loading ? 'Creating account…' : 'Create account'}
                   style={{ marginTop: 6 }}
-                  onPress={handleRegister}
+                  onPress={registerAccount}
                   disabled={loading}
                 />
               )}

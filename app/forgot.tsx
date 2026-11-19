@@ -87,7 +87,7 @@ export default function Forgot() {
     }
   };
 
-  const handleReset = async () => {
+  const resetPassword = async () => {
     if (loading) return;
     if (!/^\d{4}$/.test(code)) {
       setError("Enter the 4-digit reset code.");
@@ -181,7 +181,7 @@ export default function Forgot() {
           <Button
             label={loading ? "Saving…" : "Set new password"}
             style={{ marginTop: 10 }}
-            onPress={handleReset}
+            onPress={resetPassword}
           />
         </>
       )}

@@ -80,7 +80,7 @@ export default function Reports() {
   const [selectedBar, setSelectedBar] = useState<number | null>(null);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
+  const viewReport = useCallback(async () => {
     const user = getUser();
     if (!user) {
       router.replace('/login');
@@ -214,8 +214,8 @@ export default function Reports() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      viewReport();
+    }, [viewReport])
   );
 
   const debts: Debt[] = report?.debts ?? [];

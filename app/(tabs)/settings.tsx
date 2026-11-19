@@ -53,7 +53,7 @@ export default function Settings() {
   const [logoutVisible, setLogoutVisible] = useState(false);
 
   /** Loads settings, profile, DTI and debt count together. */
-  const load = useCallback(async () => {
+  const viewProfile = useCallback(async () => {
     const current = getUser();
     if (!current) {
       router.replace('/login');
@@ -94,8 +94,8 @@ export default function Settings() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      viewProfile();
+    }, [viewProfile])
   );
 
   /** Sends a sample local notification (~5 seconds) for device testing. */
