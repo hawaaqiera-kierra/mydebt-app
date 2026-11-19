@@ -5,7 +5,7 @@
  */
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import {
   AppScreen,
@@ -25,6 +25,7 @@ import { getUser, isProfileComplete } from '../../constants/session';
 export default function DebtList() {
   const router = useRouter();
   const [debts, setDebts] = useState<Debt[]>([]);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paid'>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [profilePromptVisible, setProfilePromptVisible] = useState(false);
@@ -54,10 +55,13 @@ export default function DebtList() {
   );
 
   const active = debts.filter((d) => d.status === 'active');
+  const paid = debts.filter((d) => d.status === 'paid');
   const total = active.reduce((s, d) => s + Number(d.remainingAmount || 0), 0);
   const sortedDebts = [...debts].sort(
     (a, b) => Number(a.status === 'paid') - Number(b.status === 'paid')
   );
+  const filteredDebts =
+    statusFilter === 'active' ? active : statusFilter === 'paid' ? paid : sortedDebts;
 
   const addDebt = () => {
     if (!isProfileComplete(getUser())) {
@@ -85,6 +89,28 @@ export default function DebtList() {
         onPress={addDebt}
       />
 
+      <View style={styles.filterRow}>
+        {[
+          { key: 'all' as const, label: `All (${debts.length})` },
+          { key: 'active' as const, label: `Active (${active.length})` },
+          { key: 'paid' as const, label: `Paid off (${paid.length})` },
+        ].map((filter) => {
+          const selected = statusFilter === filter.key;
+          return (
+            <Pressable
+              key={filter.key}
+              onPress={() => setStatusFilter(filter.key)}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              style={[styles.filterChip, selected && styles.filterChipActive]}>
+              <T style={[styles.filterChipText, selected && styles.filterChipTextActive]}>
+                {filter.label}
+              </T>
+            </Pressable>
+          );
+        })}
+      </View>
+
       {error !== '' && (
         <T style={{ color: colors.rust, fontSize: 13, marginBottom: 14 }}>{error}</T>
       )}
@@ -92,7 +118,7 @@ export default function DebtList() {
       {loading ? (
         <T style={{ color: colors.sage, fontSize: 13 }}>Loading your debts…</T>
       ) : (
-        sortedDebts.map((d) => {
+        filteredDebts.map((d) => {
           const paidPct = d.principalAmount ? Math.round(((Number(d.principalAmount) - Number(d.remainingAmount)) / Number(d.principalAmount)) * 100) : 0;
           const tone: Tone = d.status === 'paid' ? 'forest' : 'amber';
           const label = d.status === 'paid' ? 'Paid off' : 'Active';
@@ -130,8 +156,16 @@ export default function DebtList() {
           );
         })
       )}
-      {!loading && debts.length === 0 && (
-        <T style={{ color: colors.sage, fontSize: 13 }}>No debts yet. Tap Add Debt to add your first one.</T>
+      {!loading && filteredDebts.length === 0 && (
+        <T style={{ color: colors.sage, fontSize: 13 }}>
+          {debts.length === 0
+            ? 'No debts yet. Tap Add Debt to add your first one.'
+            : statusFilter === 'active'
+              ? 'No active debts.'
+              : statusFilter === 'paid'
+                ? 'No paid-off debts yet.'
+                : 'No debts to show.'}
+        </T>
       )}
 
       <ConfirmDialog
@@ -181,6 +215,23 @@ const styles = {
   summaryTotal: { fontSize: 30, fontWeight: '600' as const, color: colors.ink, marginTop: 2, letterSpacing: -0.6 },
   metaRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, marginTop: 4 },
   metaText: { flexShrink: 1, fontSize: 10, color: colors.sage },
+  filterRow: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: 8,
+    marginBottom: 16,
+  },
+  filterChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+  },
+  filterChipActive: { backgroundColor: colors.forest, borderColor: colors.forest },
+  filterChipText: { fontSize: 11, fontWeight: '600' as const, color: colors.inkSoft },
+  filterChipTextActive: { color: colors.white },
   summaryBadge: {
     backgroundColor: 'rgba(255,255,255,0.55)',
     borderRadius: 999,
