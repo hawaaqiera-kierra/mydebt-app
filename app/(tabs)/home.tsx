@@ -174,6 +174,7 @@ export default function Dashboard() {
         : Math.max(0, monthlyIncome - monthlyExpenses);
   const dtiPct = dti?.dti ?? Number(report?.dti ?? 0);
   const dtiStatus = dti?.level ?? dtiLevelFromValue(dtiPct);
+  const hasCompletedPayments = (report?.paymentsCount ?? 0) > 0;
 
   useEffect(() => {
     if (loading || incomeAfterExpenses !== 0) return;
@@ -377,18 +378,30 @@ export default function Dashboard() {
                   <View style={styles.emptyState}>
                     <View style={styles.emptyIcon}>
                       <Ionicons
-                        name={active.length === 0 ? 'wallet-outline' : 'checkmark'}
+                        name={
+                          active.length === 0
+                            ? 'wallet-outline'
+                            : hasCompletedPayments
+                              ? 'checkmark'
+                              : 'time-outline'
+                        }
                         size={20}
                         color={colors.forest}
                       />
                     </View>
                     <T style={styles.emptyTitle}>
-                      {active.length === 0 ? 'No active debts yet' : 'All caught up'}
+                      {active.length === 0
+                        ? 'No active debts yet'
+                        : hasCompletedPayments
+                          ? 'All caught up'
+                          : 'No payments yet'}
                     </T>
                     <T style={styles.emptyText}>
                       {active.length === 0
                         ? 'Add your first debt from the Debts tab to start tracking payments.'
-                        : 'All payments are up to date this month.'}
+                        : hasCompletedPayments
+                          ? 'All payments are up to date this month.'
+                          : 'Your first payment will appear here when one is due.'}
                     </T>
                   </View>
                 ) : (
