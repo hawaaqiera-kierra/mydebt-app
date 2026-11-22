@@ -431,6 +431,12 @@ export default function Dashboard() {
                 <>
                   <View style={styles.sectionHeader}>
                     <T serif style={styles.sectionTitle}>Payment priority</T>
+                    <Pressable
+                      onPress={() => router.push('/priority')}
+                      accessibilityRole="button"
+                      accessibilityLabel="View payment priority details">
+                      <T style={styles.sectionLink}>View details</T>
+                    </Pressable>
                   </View>
 
                   <Pressable style={styles.priorityCard} onPress={() => router.push('/priority')}>
