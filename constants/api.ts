@@ -1,19 +1,23 @@
 // Backend base URL.
-// Local development: set EXPO_PUBLIC_API_URL in .env.local to your PC's LAN
-// IPv4 address (`ipconfig` -> "IPv4 Address") and keep the phone on the same Wi-Fi.
-// Hosted builds: set EXPO_PUBLIC_API_URL in the EAS build environment.
-// Do not commit a machine-specific LAN IP here.
+// Expo Go derives the API host from the Metro LAN address, so changing Wi-Fi
+// does not require editing a hardcoded IP. Hosted builds set
+// EXPO_PUBLIC_API_URL in the EAS build environment.
+import Constants from "expo-constants";
+
 const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
-export const API_URL = (configuredApiUrl || "http://127.0.0.1:3001").replace(
-  /\/+$/,
-  "",
-);
+const expoHost = Constants.expoConfig?.hostUri?.split(":")[0];
+const localApiUrl = expoHost ? `http://${expoHost}:3001` : "http://172.20.10.6:3001";
+export const API_URL = (configuredApiUrl || localApiUrl).replace(/\/+$/, "");
 
 // Render free services can take a while to wake up. 45 seconds avoids a false
 // "can't reach server" error on the first request after the service sleeps.
 const REQUEST_TIMEOUT_MS = 45_000;
 const CANNOT_REACH =
-  "Can't reach the server. Check that the API is running, your Wi-Fi, and the address in constants/api.ts.";
+  "We can't connect to MyDebt right now. Check your internet connection and try again.";
+const TIMED_OUT =
+  "MyDebt is taking too long to respond. Please try again in a moment.";
+
+class ApiResponseError extends Error {}
 
 type RequestOptions = {
   method: "GET" | "POST" | "DELETE";
@@ -43,16 +47,18 @@ async function apiRequest<R>(
       signal: controller.signal,
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Something went wrong.");
+    if (!res.ok) throw new ApiResponseError(data.error || "Something went wrong.");
     return data as R;
   } catch (e) {
-    if (
-      e instanceof Error &&
-      (e.name === "AbortError" || e instanceof TypeError)
-    ) {
-      throw new Error(CANNOT_REACH);
+    if (e instanceof ApiResponseError) throw e;
+    if (e instanceof Error && e.name === "AbortError") {
+      throw new Error(TIMED_OUT);
     }
-    throw e;
+    // React Native can surface network failures as a plain Error with the
+    // message "fetch failed". Keep the technical detail in the console but
+    // show a friendly message to the user.
+    console.warn("MyDebt API request failed:", e);
+    throw new Error(CANNOT_REACH);
   } finally {
     clearTimeout(timer);
   }
