@@ -431,15 +431,13 @@ export default function Dashboard() {
                 <>
                   <View style={styles.sectionHeader}>
                     <T serif style={styles.sectionTitle}>Payment priority</T>
-                    <Pressable
-                      onPress={() => router.push('/priority')}
-                      accessibilityRole="button"
-                      accessibilityLabel="View payment priority details">
-                      <T style={styles.sectionLink}>View details</T>
-                    </Pressable>
                   </View>
 
-                  <View style={styles.priorityCard}>
+                  <Pressable
+                    style={styles.priorityCard}
+                    onPress={() => router.push('/priority')}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View payment priority for ${recommended.debtName}`}>
                     <View style={styles.priorityRow}>
                       <Stamp label="1st" caption="PRIORITY" />
                       <View style={{ flex: 1 }}>
@@ -449,7 +447,7 @@ export default function Dashboard() {
                         </T>
                       </View>
                     </View>
-                  </View>
+                  </Pressable>
                 </>
               )}
             </>
