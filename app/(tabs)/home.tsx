@@ -434,9 +434,13 @@ export default function Dashboard() {
                   </View>
 
                   <Pressable
-                    style={styles.priorityCard}
+                    style={({ pressed }) => [
+                      styles.priorityCard,
+                      pressed && styles.priorityCardPressed,
+                    ]}
                     onPress={() => router.push('/priority')}
                     accessibilityRole="button"
+                    accessibilityHint="Opens the payment priority page"
                     accessibilityLabel={`View payment priority for ${recommended.debtName}`}>
                     <View style={styles.priorityRow}>
                       <Stamp label="1st" caption="PRIORITY" />
@@ -445,6 +449,9 @@ export default function Dashboard() {
                         <T style={styles.priorityText}>
                           {`Avalanche · Highest interest at ${recommended.interestRate}% p.a. - clearing this first saves the most`}
                         </T>
+                      </View>
+                      <View style={styles.priorityViewButton}>
+                        <T style={styles.priorityViewText}>View</T>
                       </View>
                     </View>
                   </Pressable>
@@ -773,8 +780,23 @@ const styles = StyleSheet.create({
     backgroundColor: HOME.lavender,
     borderRadius: 24,
     padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(48,78,33,0.14)',
+    shadowColor: colors.ink,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
   },
+  priorityCardPressed: { opacity: 0.86 },
   priorityRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   priorityName: { fontSize: 16, fontWeight: '600', color: colors.ink, marginBottom: 3 },
   priorityText: { fontSize: 11, color: colors.inkSoft, lineHeight: 16 },
+  priorityViewButton: {
+    borderRadius: 999,
+    backgroundColor: colors.lime,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+  },
+  priorityViewText: { fontSize: 11, fontWeight: '700', color: colors.ink },
 });
