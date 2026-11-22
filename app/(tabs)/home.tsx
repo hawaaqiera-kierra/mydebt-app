@@ -439,15 +439,24 @@ export default function Dashboard() {
                     </Pressable>
                   </View>
 
-                  <Pressable style={styles.priorityCard} onPress={() => router.push('/priority')}>
+                  <Pressable
+                    style={({ pressed }) => [styles.priorityCard, pressed && { opacity: 0.85 }]}
+                    onPress={() => router.navigate('/priority')}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View payment priority for ${recommended.debtName}`}
+                    accessibilityHint="Opens the payment priority page">
                     <View style={styles.priorityRow}>
                       <Stamp label="1st" caption="PRIORITY" />
                       <View style={{ flex: 1 }}>
                         <T serif style={styles.priorityName}>{recommended.debtName}</T>
                         <T style={styles.priorityText}>
-                          {`Avalanche · Highest interest at ${recommended.interestRate}% p.a. — clearing this first saves the most`}
+                          {`Avalanche · Highest interest at ${recommended.interestRate}% p.a. - clearing this first saves the most`}
                         </T>
                       </View>
+                    </View>
+                    <View style={styles.priorityFooter}>
+                      <T style={styles.priorityFooterText}>View payment priority</T>
+                      <Ionicons name="arrow-forward" size={14} color={colors.forest} />
                     </View>
                   </Pressable>
                 </>
@@ -779,4 +788,15 @@ const styles = StyleSheet.create({
   priorityRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   priorityName: { fontSize: 16, fontWeight: '600', color: colors.ink, marginBottom: 3 },
   priorityText: { fontSize: 11, color: colors.inkSoft, lineHeight: 16 },
+  priorityFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 5,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(48,78,33,0.15)',
+  },
+  priorityFooterText: { fontSize: 11, fontWeight: '700', color: colors.forest },
 });
