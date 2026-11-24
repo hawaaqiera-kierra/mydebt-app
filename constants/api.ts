@@ -6,7 +6,7 @@ import Constants from "expo-constants";
 
 const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 const expoHost = Constants.expoConfig?.hostUri?.split(":")[0];
-const localApiUrl = expoHost ? `http://${expoHost}:3001` : "http://172.20.10.6:3001";
+const localApiUrl = expoHost ? `http://${expoHost}:3001` : "http://10.82.150.216:3001";
 export const API_URL = (configuredApiUrl || localApiUrl).replace(/\/+$/, "");
 
 // Render free services can take a while to wake up. 45 seconds avoids a false

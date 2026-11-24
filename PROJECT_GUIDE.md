@@ -107,13 +107,10 @@ GrabPayLater 4/8/12 months. Free options are derived from the provider + chosen
 duration; PTPTN also uses `studyEndDate` to show the 12-month full-ujrah-waiver
 window.
 
-`debtType` and `bnplProvider` are **not columns in `debts`**. The API reads them
+`debtType` and `bnplType` are **not columns in `debts`**. The API reads them
 from the `debt_details` view, which joins the two subtype tables. Each subtype
 table uses `debtID` as its primary key (inherited from `debts`), so a debt can
 have at most one subtype row and no separate subtype `id`.
-
-Unused settings `notify_weekly`, `biometric_lock`, `currency`, `payoff_method`,
-`notify_reminders` and `notify_overdue` were removed.
 
 The auto-increment primary keys are `debtor.debtorID`, `debts.debtID` and
 `payments.paymentID`. The child tables `debt_ptptn` and `debt_bnpl` do not have

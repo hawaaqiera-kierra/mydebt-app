@@ -105,7 +105,7 @@ export default function UpdateFinances() {
           {error !== '' && <T style={styles.error}>{error}</T>}
 
           <Button
-            label={saving ? 'Saving…' : 'Save finances'}
+            label={saving ? 'Saving…' : 'Save Changes'}
             style={{ marginTop: 8 }}
             onPress={updateFinances}
             disabled={saving}
