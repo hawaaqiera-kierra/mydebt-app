@@ -211,9 +211,7 @@ export default function Priority() {
         </>
       )}
 
-      {!loading && error === '' && ordered.length > 0 && (
-        <T style={styles.hint}>Tap any debt to view details and log a payment.</T>
-      )}
+      {!loading && error === '' && ordered.length > 0}
     </AppScreen>
   );
 }

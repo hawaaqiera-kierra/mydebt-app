@@ -160,7 +160,9 @@ export default function Calculator() {
       return null;
     }
     const total = value * (1 + (autoRate / 100) * (months / 12));
-    return { principal: value, monthly: total / months, interest: total - value, total };
+    // Round up to the next sen, matching the amount the backend stores.
+    const monthly = Math.ceil((total / months) * 100 - 1e-6) / 100;
+    return { principal: value, monthly, interest: total - value, total };
   }, [principal, selectedDuration, autoRate]);
 
   const checkAffordability = useCallback(async (keepResult: boolean) => {

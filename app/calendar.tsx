@@ -201,7 +201,6 @@ export default function CalendarScreen() {
             })}
           </View>
         ))}
-        <T style={styles.calendarHint}>Tap a date to see payments for that day.</T>
         {legend.length > 0 && (
           <View style={styles.legendWrap}>
             {legend.map((item) => (

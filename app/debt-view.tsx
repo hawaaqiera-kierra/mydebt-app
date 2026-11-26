@@ -267,9 +267,6 @@ export default function DebtView() {
               onPress={() => router.push(`/debt-form?id=${debt.debtID}`)}
               disabled={isPaid}
             />
-            {isPaid && (
-              <T style={styles.updateNote}>Paid-off debts cannot be updated.</T>
-            )}
           </View>
 
           <Card style={{ marginBottom: 20, backgroundColor: colors.forest, borderColor: colors.forest }}>

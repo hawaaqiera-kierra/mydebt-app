@@ -154,7 +154,6 @@ export default function Settings() {
             <RowIcon name="key-outline" />
             <View style={styles.rowText}>
               <T style={styles.label}>Update password</T>
-              <T style={styles.subLabel}>Change your login password</T>
             </View>
             <Chevron />
           </Row>
@@ -162,7 +161,6 @@ export default function Settings() {
             <RowIcon name="wallet-outline" />
             <View style={styles.rowText}>
               <T style={styles.label}>Update finances</T>
-              <T style={styles.subLabel}>Monthly income and expenses</T>
             </View>
             <Chevron />
           </Row>
@@ -176,7 +174,6 @@ export default function Settings() {
             <RowIcon name="calendar-outline" />
             <View style={styles.rowText}>
               <T style={styles.label}>Payment calendar</T>
-              <T style={styles.subLabel}>See due dates and payment status</T>
             </View>
             <Chevron />
           </Row>
@@ -190,7 +187,6 @@ export default function Settings() {
             <RowIcon name="shield-checkmark-outline" />
             <View style={styles.rowText}>
               <T style={styles.label}>Privacy policy</T>
-              <T style={styles.subLabel}>How your data is handled</T>
             </View>
             <Chevron />
           </Row>

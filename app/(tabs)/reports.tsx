@@ -227,7 +227,7 @@ export default function Reports() {
 
   const bars = chartMode === 'monthly' ? chartData.monthly : chartData.yearly;
   const totalWindow = bars.reduce((sum, bar) => sum + bar.amount, 0);
-  const activeBar = selectedBar !== null ? bars[selectedBar] : null;
+  /*const activeBar = selectedBar !== null ? bars[selectedBar] : null;*/
 
   const paidPct = total + paid > 0 ? Math.round((paid / (total + paid)) * 100) : 0;
 
@@ -328,11 +328,6 @@ export default function Reports() {
               selected={selectedBar}
               onSelect={(index) => setSelectedBar(index)}
             />
-            <T style={styles.chartHint}>
-              {activeBar
-                ? 'Tap another point to compare another period.'
-                : 'Tap a point on the graph to see the amount paid.'}
-            </T>
           </>
         )}
       </Card>

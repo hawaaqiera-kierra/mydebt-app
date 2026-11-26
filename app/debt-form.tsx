@@ -123,7 +123,8 @@ function debtNumbersError(principal: number, monthly: number, months: number, an
   const expectedTotal = principal * (1 + (annualRate / 100) * (months / 12));
   const expectedMonthly = expectedTotal / months;
 
-  if (totalPaid < principal) {
+  // Allow five sen of rounding slack before rejecting the total.
+  if (totalPaid < principal - 0.05) {
     return `The total of your monthly payments (${formatRM(totalPaid, 2)}) is less than the principal (${formatRM(principal, 2)}). Increase the monthly payment or the duration.`;
   }
   if (monthly < expectedMonthly * 0.8) {
@@ -266,7 +267,9 @@ export default function DebtForm() {
       return null;
     }
     const total = principalValue * (1 + (autoRate / 100) * (months / 12));
-    return { monthly: total / months, total };
+    // Round up to the next sen so the instalments always cover the principal.
+    const monthly = Math.ceil((total / months) * 100 - 1e-6) / 100;
+    return { monthly, total };
   }, [principal, selectedDuration, autoRate]);
 
   /** First/final payment preview, including the skipped-month edge case. */
@@ -279,7 +282,7 @@ export default function DebtForm() {
     return { first, final, skippedMonth: first.getMonth() !== parseDateInput(startDate)?.getMonth() };
   }, [startDate, selectedDuration, dueDay]);
 
-  /** SDD method: updateDebt(). Edit mode only. */
+  
   const updateDebt = async () => {
     const user = getUser();
     if (!user) {
@@ -465,10 +468,6 @@ export default function DebtForm() {
     <AppScreen title={debtId ? 'Update debt' : 'Add debt'}>
       {debtId ? (
         <>
-          <T style={{ fontSize: 13, color: colors.inkSoft, marginTop: 6, marginBottom: 18, lineHeight: 20 }}>
-            You can update the principal amount, duration, due date, reminder, notes and PTPTN details. The type and start date are shown for reference only.
-          </T>
-
           <SectionTitle first>Debt details</SectionTitle>
           <ListCard>
             <Row>
@@ -519,9 +518,6 @@ export default function DebtForm() {
               if (Number.isInteger(months)) setDuration(String(months));
             }}
           />
-          <T style={styles.reminderHint}>
-            Changing the principal or duration recalculates the monthly payment.
-          </T>
 
           <DayOfMonthField label="Due date (day of month)" value={dueDay} onChange={setDueDay} />
 
@@ -539,7 +535,6 @@ export default function DebtForm() {
                 value={customReminder}
                 onChange={setCustomReminder}
               />
-              <T style={styles.reminderHint}>Maximum 14 days before the due date.</T>
             </>
           )}
 
@@ -571,19 +566,14 @@ export default function DebtForm() {
       ) : (
         <>
       <SectionTitle first>Debt details</SectionTitle>
-      <T style={{ fontSize: 13, color: colors.inkSoft, marginTop: 6, marginBottom: 16, lineHeight: 20 }}>
-        Give the debt a clear name, then choose whether it is PTPTN or BNPL.
-      </T>
+      
 
       <Field
         label="Debt name"
-        placeholder="e.g. Maybank Credit Card"
+        placeholder="e.g. Samsung Galaxy S23"
         value={name}
         onChangeText={setName}
       />
-      <T style={{ fontSize: 12, color: colors.sage, marginTop: -8, marginBottom: 14 }}>
-        Each debt name must be unique.
-      </T>
 
       <SelectField label="Debt type" options={DEBT_TYPES} value={type} onChange={setType} />
       {type === 'BNPL' && (
@@ -604,9 +594,6 @@ export default function DebtForm() {
             onChange={setStudyEndDate}
             maxDate={new Date()}
           />
-          <T style={styles.reminderHint}>
-            Used to check the 12-month full ujrah waiver window.
-          </T>
         </>
       )}
 
@@ -628,9 +615,6 @@ export default function DebtForm() {
           if (Number.isInteger(months)) setDuration(String(months));
         }}
       />
-      <T style={styles.reminderHint}>
-        The available durations follow the selected debt type and provider.
-      </T>
 
       <Field
         label="Monthly payment (optional)"
@@ -639,9 +623,6 @@ export default function DebtForm() {
         onChangeText={setMonthly}
         keyboardType="decimal-pad"
       />
-      <T style={styles.reminderHint}>
-        Leave this blank and MyDebt will use the suggested monthly payment.
-      </T>
 
       <View style={styles.summaryCard}>
         <T style={styles.scheduleTitle}>Payment summary</T>
@@ -681,9 +662,7 @@ export default function DebtForm() {
 
       <SectionTitle>Payment schedule</SectionTitle>
       <DateField label="Start date" value={startDate} onChange={setStartDate} maxDate={new Date()} />
-      <T style={styles.reminderHint}>
-        Start date can be today or earlier. Instalments already due are deducted from the remaining balance.
-      </T>
+      
       <DayOfMonthField label="Due date (day of month)" value={dueDay} onChange={setDueDay} />
 
       {schedule && (
@@ -692,11 +671,7 @@ export default function DebtForm() {
           <T style={styles.scheduleText}>
             First payment: {formatLongDate(schedule.first)} · Final payment: {formatLongDate(schedule.final)}
           </T>
-          <T style={styles.scheduleNote}>
-            Due on the {dueDay}
-            {ordinalSuffix(dueDay)} of each month. In shorter months it falls on the last day.
-            {schedule.skippedMonth ? ' The first payment moves to next month because that day has already passed.' : ''}
-          </T>
+          
         </View>
       )}
 
@@ -723,7 +698,7 @@ export default function DebtForm() {
 
       {error !== '' && <T style={{ color: colors.rust, fontSize: 13, lineHeight: 18, marginTop: 6 }}>{error}</T>}
 
-      <Button label={saving ? 'Saving…' : 'Save'} style={{ marginTop: 8 }} onPress={saveDebt} />
+      <Button label={saving ? 'Adding…' : 'Add'} style={{ marginTop: 8 }} onPress={saveDebt} />
         </>
       )}
 
