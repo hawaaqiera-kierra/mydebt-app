@@ -878,26 +878,12 @@ export function CodeInput({
   }, [autoFocus]);
 
   return (
-    <View style={{ marginVertical: 16, position: "relative" }}>
-      <View style={{ flexDirection: "row", justifyContent: "center", gap: 12 }}>
-        {Array.from({ length }, (_, i) => (
-          <View
-            key={i}
-            style={{
-              width: 52,
-              height: 60,
-              borderRadius: radius.base,
-              borderWidth: 1.5,
-              borderColor: value.length === i ? colors.forest : colors.line,
-              backgroundColor: value.length === i ? colors.lime : colors.white,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <T style={{ fontSize: 24, fontWeight: "700", color: colors.ink }}>{value[i] || ""}</T>
-          </View>
-        ))}
-      </View>
+    <Pressable
+      onPress={() => inputRef.current?.focus()}
+      accessibilityRole="button"
+      accessibilityLabel={`Enter the ${length}-digit code`}
+      style={{ marginVertical: 16, position: "relative" }}
+    >
       <TextInput
         ref={inputRef}
         style={{
@@ -921,8 +907,28 @@ export function CodeInput({
         showSoftInputOnFocus
         autoComplete="one-time-code"
         textContentType="oneTimeCode"
+        pointerEvents="none"
       />
-    </View>
+      <View style={{ flexDirection: "row", justifyContent: "center", gap: 12 }}>
+        {Array.from({ length }, (_, i) => (
+          <View
+            key={i}
+            style={{
+              width: 52,
+              height: 60,
+              borderRadius: radius.base,
+              borderWidth: 1.5,
+              borderColor: value.length === i ? colors.forest : colors.line,
+              backgroundColor: value.length === i ? colors.lime : colors.white,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <T style={{ fontSize: 24, fontWeight: "700", color: colors.ink }}>{value[i] || ""}</T>
+          </View>
+        ))}
+      </View>
+    </Pressable>
   );
 }
 
