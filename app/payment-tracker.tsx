@@ -92,6 +92,18 @@ function formatPaymentDate(value?: string | null) {
   return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+/** Local midnight for a date value, so comparisons ignore time zones. */
+function toLocalDay(value?: string | null) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (!Number.isNaN(date.getTime())) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  }
+  const [year, month, day] = String(value).slice(0, 10).split('-').map(Number);
+  if (!year || !month || !day) return null;
+  return new Date(year, month - 1, day);
+}
+
 function ordinalSuffix(n: number) {
   const v = n % 100;
   const s = ['th', 'st', 'nd', 'rd'];
@@ -251,9 +263,24 @@ export default function PaymentTracker() {
     }
     return debt.currentPaymentStatus ?? (monthFilter === 'all' ? 'pending' : null);
   };
+  /** Completed payments only count as overdue when they were paid late. */
+  const displayStatusFor = (debt: Debt) => {
+    const base = statusFor(debt);
+    if (base !== 'completed') return base;
+    const monthDate =
+      monthFilter === 'previous'
+        ? new Date(now.getFullYear(), now.getMonth() - 1, 1)
+        : monthFilter === 'next'
+          ? new Date(now.getFullYear(), now.getMonth() + 1, 1)
+          : new Date(now.getFullYear(), now.getMonth(), 1);
+    const key = monthKeyFor(monthDate);
+    const due = dueDateForMonth(debt, monthDate.getFullYear(), monthDate.getMonth());
+    const paid = toLocalDay(debt.paymentDatesByMonth?.[key]);
+    return paid && due && paid > due ? 'overdue' : 'completed';
+  };
   /** SDD method: filterPaymentStatus(). */
   const filterPaymentStatus = (debt: Debt) =>
-    statusFilter === 'all' || statusFor(debt) === statusFilter;
+    statusFilter === 'all' || displayStatusFor(debt) === statusFilter;
   const monthDebts =
     monthFilter === 'previous'
       ? debts.filter((debt) => Boolean(debt.paymentStatusByMonth?.[previousMonthKey]))
@@ -403,10 +430,6 @@ export default function PaymentTracker() {
               status === 'completed' ||
               ((monthFilter === 'current' || monthFilter === 'all') &&
                 paidThisMonth.has(debt.debtID));
-            const statusTone =
-              status === 'completed' ? 'forest' : status === 'overdue' ? 'rust' : 'amber';
-            const statusLabel =
-              status === 'completed' ? 'Completed' : status === 'overdue' ? 'Overdue' : 'Pending';
             const selectedMonthKey =
               monthFilter === 'previous'
                 ? previousMonthKey
@@ -417,8 +440,30 @@ export default function PaymentTracker() {
               status === 'completed'
                 ? debt.paymentDatesByMonth?.[selectedMonthKey] ?? null
                 : null;
-            const dueText =
-              days === null
+            const selectedMonthDate =
+              monthFilter === 'previous'
+                ? new Date(now.getFullYear(), now.getMonth() - 1, 1)
+                : monthFilter === 'next'
+                  ? new Date(now.getFullYear(), now.getMonth() + 1, 1)
+                  : new Date(now.getFullYear(), now.getMonth(), 1);
+            const scheduledDue = dueDateForMonth(
+              debt,
+              selectedMonthDate.getFullYear(),
+              selectedMonthDate.getMonth()
+            );
+            const paidDay = toLocalDay(completedDate);
+            // A completed payment is only "overdue" when it was paid after the due day.
+            const paidLate = Boolean(paidDay && scheduledDue && paidDay > scheduledDue);
+            const displayStatus = paidLate ? 'overdue' : status;
+            const statusTone =
+              displayStatus === 'completed' ? 'forest' : displayStatus === 'overdue' ? 'rust' : 'amber';
+            const statusLabel =
+              displayStatus === 'completed' ? 'Completed' : displayStatus === 'overdue' ? 'Overdue' : 'Pending';
+            const dueText = alreadyPaid
+              ? completedDate
+                ? `Paid on ${formatPaymentDate(completedDate)}`
+                : 'Paid'
+              : days === null
                 ? `Due day ${dueDay}${ordinalSuffix(dueDay)}`
                 : `${dueLabel(days)} · ${dueDay}${ordinalSuffix(dueDay)}`;
 
@@ -433,7 +478,7 @@ export default function PaymentTracker() {
                     </View>
                     <View style={styles.metaRow}>
                       <DebtTypePill debtType={debt.debtType} />
-                      <T style={[styles.meta, status === 'overdue' && { color: colors.rust }]}>
+                      <T style={[styles.meta, displayStatus === 'overdue' && { color: colors.rust }]}>
                         {dueText}
                       </T>
                     </View>
@@ -469,7 +514,9 @@ export default function PaymentTracker() {
                 {alreadyPaid ? (
                   <T style={styles.paidNote}>
                     {completedDate
-                      ? `Completed on ${formatPaymentDate(completedDate)}.`
+                      ? paidLate
+                        ? `Paid on ${formatPaymentDate(completedDate)}, after the due date.`
+                        : `Completed on ${formatPaymentDate(completedDate)}.`
                       : 'Completed.'}
                     {monthFilter === 'previous' ? '' : ' Available again next month.'}
                   </T>
