@@ -287,7 +287,7 @@ export function AuthHero({
         </View>
         <View>
           <T serif style={s.authBrand}>MyDebt</T>
-          <T style={s.authTagline}>Personal debt management</T>
+          <T style={s.authTagline}>Personal Debt Management Mobile Application</T>
         </View>
       </View>
       <View style={s.authTitles}>
