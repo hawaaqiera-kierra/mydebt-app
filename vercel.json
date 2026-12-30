@@ -2,5 +2,6 @@
   "framework": null,
   "installCommand": "npm install",
   "buildCommand": "npx expo export --platform web",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "cleanUrls": true
 }

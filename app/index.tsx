@@ -33,7 +33,7 @@ export default function Splash() {
   return (
     <View style={styles.wrap}>
       <View style={styles.mark}>
-        <Image source={require('../assets/images/mydebt-profile.png')} style={styles.logo} resizeMode="cover" />
+        <Image source={require('../assets/images/mydebt-logo.png')} style={styles.logo} resizeMode="cover" />
       </View>
       <T mono style={styles.tagline}>
         Every ringgit, accounted for
@@ -55,9 +55,8 @@ const styles = StyleSheet.create({
   },
   mark: {
     width: 168,
-    aspectRatio: 940 / 788,
-    borderRadius: 28,
-    backgroundColor: '#134D01',
+    aspectRatio: 1,
+    borderRadius: 38,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
