@@ -280,7 +280,7 @@ export function AuthHero({
       <View style={s.authBrandRow}>
         <View style={s.authLogoWrap}>
           <Image
-            source={require("../assets/images/mydebt-profile.png")}
+            source={require("../assets/images/mydebt-logo.png")}
             style={s.authLogo}
             resizeMode="cover"
           />
@@ -1117,11 +1117,8 @@ const s = StyleSheet.create({
   authTitles: { alignItems: "center", alignSelf: "stretch" },
   authLogoWrap: {
     width: 74,
-    aspectRatio: 940 / 788,
-    borderRadius: 18,
-    backgroundColor: "#134D01",
-    borderWidth: 1,
-    borderColor: "#134D01",
+    aspectRatio: 1,
+    borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
