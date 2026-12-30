@@ -290,6 +290,14 @@ export default function DebtView() {
             <T style={{ fontSize: 12, color: 'rgba(255,255,255,0.62)', marginTop: 2 }}>remaining balance</T>
           </Card>
 
+          {debt.frozen && (
+            <View style={styles.frozenCard}>
+              <T style={styles.frozenTitle}>SPayLater account frozen</T>
+              <T style={styles.frozenText}>{debt.frozenReason}</T>
+              <T style={styles.frozenText}>You can still pay this debt month by month as usual.</T>
+            </View>
+          )}
+
           <SectionTitle first>Debt details</SectionTitle>
           <ListCard>
             <Row>
@@ -500,6 +508,16 @@ export default function DebtView() {
 const styles = {
   updateRow: { alignItems: 'flex-end' as const, marginBottom: 12, gap: 6 },
   updateNote: { fontSize: 11, color: colors.inkSoft, textAlign: 'right' as const },
+  frozenCard: {
+    backgroundColor: colors.rustPale,
+    borderRadius: radius.base,
+    padding: 12,
+    marginTop: -8,
+    marginBottom: 20,
+    gap: 4,
+  },
+  frozenTitle: { fontSize: 13, fontWeight: '700' as const, color: colors.rust },
+  frozenText: { fontSize: 12, color: colors.ink, lineHeight: 18 },
   label: { flex: 1, fontSize: 13, color: colors.inkSoft },
   value: { fontSize: 13, fontWeight: '600' as const, color: colors.ink },
   warnIcon: {
