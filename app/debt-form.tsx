@@ -112,12 +112,6 @@ function formatLongDate(date: Date) {
   return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
 }
 
-function ordinalSuffix(n: number) {
-  const v = n % 100;
-  const s = ['th', 'st', 'nd', 'rd'];
-  return v >= 11 && v <= 13 ? 'th' : s[Math.min(v % 10, 3)];
-}
-
 function debtNumbersError(principal: number, monthly: number, months: number, annualRate: number) {
   const totalPaid = monthly * months;
   const expectedTotal = principal * (1 + (annualRate / 100) * (months / 12));

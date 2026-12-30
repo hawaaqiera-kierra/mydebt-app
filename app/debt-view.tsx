@@ -121,7 +121,7 @@ function estimatedPayoffDate(debt: Debt, payments: Payment[], now = new Date()) 
 function ordinalSuffix(n: number) {
   const v = n % 100;
   const s = ['th', 'st', 'nd', 'rd'];
-  return v >= 11 && v <= 13 ? 'th' : s[Math.min(v % 10, 3)];
+  return v >= 11 && v <= 13 ? 'th' : s[v % 10] ?? 'th';
 }
 
 function localDateLabel(value?: string | null) {
