@@ -117,17 +117,42 @@ async function ensurePermission() {
   return requested.granted;
 }
 
-/** Schedules a sample reminder 5 seconds from now (Profile page test button). */
-export async function sendTestNotification() {
+export type NotificationAccess = 'allowed' | 'ask' | 'blocked' | 'unavailable';
+
+/**
+ * Current push notification permission, without prompting.
+ * - allowed: reminders will be delivered
+ * - ask: not decided yet, the system prompt can be shown
+ * - blocked: denied; only the phone's Settings can turn it back on
+ * - unavailable: web
+ */
+export async function getNotificationAccess(): Promise<NotificationAccess> {
+  if (Platform.OS === 'web') return 'unavailable';
+  const current = await Notifications.getPermissionsAsync();
+  if (current.granted) return 'allowed';
+  return current.canAskAgain ? 'ask' : 'blocked';
+}
+
+/**
+ * Shows an example payment reminder about 5 seconds from now, worded exactly
+ * like the real "before due" reminder, so the user knows what to expect.
+ * Uses one of the user's own debts when given, otherwise a sample debt.
+ */
+export async function sendExampleNotification(debt?: Debt | null) {
   if (Platform.OS === 'web') return false;
   const allowed = await ensurePermission();
   if (!allowed) return false;
 
+  const reminderDays = Number(debt?.reminderDaysBefore ?? 3);
+  const today = new Date();
+  const due = new Date(today.getFullYear(), today.getMonth(), today.getDate() + reminderDays);
+  const exampleDebt = (debt ?? { debtName: 'Samsung Galaxy S23' }) as Debt;
+
   await Notifications.scheduleNotificationAsync({
     content: {
       title: REMINDER_TITLE,
-      body: "We'll give you a friendly nudge before each payment so you can pay comfortably and on time.",
-      data: { url: '/home' },
+      body: buildReminderMessage(exampleDebt, due, 'before'),
+      data: { url: '/home', example: true },
       sound: 'default',
     },
     trigger: {

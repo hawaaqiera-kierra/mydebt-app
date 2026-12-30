@@ -486,11 +486,11 @@ export default function Dashboard() {
             onPress: () => setFinancePromptVisible(false),
           },
           {
-            label: 'Update finances',
+            label: 'Update profile',
             variant: 'outline',
             onPress: () => {
               setFinancePromptVisible(false);
-              router.push('/update-finances');
+              router.push('/edit-profile');
             },
           },
           {
