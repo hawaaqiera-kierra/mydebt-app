@@ -142,7 +142,7 @@ their own `id`; they inherit `debtID` as both primary key and foreign key.
 | POST | `/api/register`, `/api/register/verify`, `/api/register/resend` | Registration + email code. |
 | POST | `/api/login` | Log in. |
 | POST | `/api/forgot-password`, `/api/reset-password/verify`, `/api/reset-password` | Password reset. |
-| POST | `/api/profile`, `/api/profile/update`, `/api/profile/password` | Profile read/update/password. |
+| POST | `/api/profile`, `/api/profile/update`, `/api/profile/password` | Profile read; combined update (finances + optional password); password-only fallback. |
 | GET | `/api/debt-policies` | Backend-owned rates and late-fee policies. |
 | POST/GET | `/api/debts` | Create/list debts. |
 | GET/PUT/DELETE | `/api/debts/:id` | Read/update/cancel a debt. |
