@@ -20,7 +20,7 @@ import {
   SelectField,
   T,
 } from '../components/mydebt-ui';
-import { apiGet, apiPost, Debt } from '../constants/api';
+import { apiGet, apiPost, Debt, SpaylaterFreeze } from '../constants/api';
 import { colors, formatRM, radius } from '../constants/mydebt';
 import { getUser } from '../constants/session';
 
@@ -112,12 +112,6 @@ function formatLongDate(date: Date) {
   return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
 }
 
-function ordinalSuffix(n: number) {
-  const v = n % 100;
-  const s = ['th', 'st', 'nd', 'rd'];
-  return v >= 11 && v <= 13 ? 'th' : s[Math.min(v % 10, 3)];
-}
-
 function debtNumbersError(principal: number, monthly: number, months: number, annualRate: number) {
   const totalPaid = monthly * months;
   const expectedTotal = principal * (1 + (annualRate / 100) * (months / 12));
@@ -162,6 +156,7 @@ export default function DebtForm() {
   const [profilePromptVisible, setProfilePromptVisible] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [spaylaterFreeze, setSpaylaterFreeze] = useState<SpaylaterFreeze | null>(null);
 
   useEffect(() => {
     const user = getUser();
@@ -175,6 +170,11 @@ export default function DebtForm() {
       .catch(() => {});
 
     if (!debtId) {
+      // An overdue SPayLater payment freezes the account: no new SPayLater debt.
+      apiGet<SpaylaterFreeze>(`/api/spaylater-status?debtorID=${user.debtorID}`)
+        .then(setSpaylaterFreeze)
+        .catch(() => {});
+
       apiPost<{ profile: { monthlyIncome: string | null; monthlyExpenses: string | null } }>(
         '/api/profile',
         { debtorID: user.debtorID }
@@ -353,6 +353,10 @@ export default function DebtForm() {
       setProfilePromptVisible(true);
       return;
     }
+    if (spaylaterBlocked) {
+      setError(spaylaterFreeze?.reason ?? 'Your SPayLater account is frozen.');
+      return;
+    }
     if (!name.trim()) {
       setError('Please enter a debt name.');
       return;
@@ -460,6 +464,9 @@ export default function DebtForm() {
     }
     void addDebt();
   };
+
+  const spaylaterBlocked =
+    !debtId && type === 'BNPL' && bnplType === 'SPayLater' && !!spaylaterFreeze?.frozen;
 
   const startDateObject = parseDateInput(startDate);
   const startDisplay = startDateObject ? formatLongDate(startDateObject) : startDate || '—';
@@ -578,6 +585,12 @@ export default function DebtForm() {
       <SelectField label="Debt type" options={DEBT_TYPES} value={type} onChange={setType} />
       {type === 'BNPL' && (
         <SelectField label="BNPL provider" options={BNPL_PROVIDERS} value={bnplType} onChange={setBnplType} />
+      )}
+      {spaylaterBlocked && (
+        <View style={styles.frozenCard}>
+          <T style={styles.frozenTitle}>SPayLater account frozen</T>
+          <T style={styles.frozenText}>{spaylaterFreeze?.reason}</T>
+        </View>
       )}
       {type === 'PTPTN' && (
         <>
@@ -698,7 +711,12 @@ export default function DebtForm() {
 
       {error !== '' && <T style={{ color: colors.rust, fontSize: 13, lineHeight: 18, marginTop: 6 }}>{error}</T>}
 
-      <Button label={saving ? 'Adding…' : 'Add'} style={{ marginTop: 8 }} onPress={saveDebt} />
+      <Button
+        label={saving ? 'Adding…' : 'Add'}
+        style={{ marginTop: 8 }}
+        onPress={saveDebt}
+        disabled={spaylaterBlocked}
+      />
         </>
       )}
 
@@ -737,6 +755,16 @@ export default function DebtForm() {
 
 const styles = StyleSheet.create({
   freeOption: { fontSize: 12, color: colors.inkSoft, lineHeight: 17, marginTop: 6 },
+  frozenCard: {
+    backgroundColor: colors.rustPale,
+    borderRadius: radius.base,
+    padding: 12,
+    marginTop: -4,
+    marginBottom: 16,
+    gap: 4,
+  },
+  frozenTitle: { fontSize: 13, fontWeight: '700', color: colors.rust },
+  frozenText: { fontSize: 12, color: colors.ink, lineHeight: 18 },
   reminderHint: { fontSize: 11, color: colors.sage, lineHeight: 16, marginTop: -6, marginBottom: 14 },
   readLabel: { flex: 1, fontSize: 13, color: colors.inkSoft },
   readValue: { fontSize: 13, fontWeight: '600', color: colors.ink },

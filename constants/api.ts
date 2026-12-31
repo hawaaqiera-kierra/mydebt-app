@@ -128,6 +128,19 @@ export type Debt = {
   paymentStatusByMonth?: Record<string, "completed" | "pending" | "overdue">;
   paymentDatesByMonth?: Record<string, string | null>;
   latePreview?: LatePreview;
+  /** SPayLater only: account frozen by an overdue SPayLater payment. Payments continue as usual. */
+  frozen?: boolean;
+  frozenReason?: string | null;
+};
+
+/**
+ * SPayLater freeze, derived by the backend on every request. While frozen the
+ * user cannot add SPayLater debt; it lifts once the overdue amount is paid.
+ */
+export type SpaylaterFreeze = {
+  frozen: boolean;
+  reason: string | null;
+  overdueDebts: { debtID: number; debtName: string }[];
 };
 
 export type Payment = {

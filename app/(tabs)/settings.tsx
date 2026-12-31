@@ -1,12 +1,12 @@
 /**
  * Profile / settings screen.
  * Shows the static profile header, three finance stats, account actions,
- * privacy link and logout.
+ * privacy link, a "Try On" push notification reminder (phone only) and logout.
  */
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import {
   AppScreen,
@@ -21,7 +21,11 @@ import {
 } from '../../components/mydebt-ui';
 import { apiGet, apiPost, Debt, DtiResult, User } from '../../constants/api';
 import { colors, formatRM, radius } from '../../constants/mydebt';
-import { sendTestNotification } from '../../constants/notifications';
+import {
+  getNotificationAccess,
+  NotificationAccess,
+  sendExampleNotification,
+} from '../../constants/notifications';
 import { clearUser, getUser, setUser as setSessionUser } from '../../constants/session';
 
 function GroupLabel({ children }: { children: string }) {
@@ -48,8 +52,12 @@ export default function Settings() {
   const [incomeAfterExpenses, setIncomeAfterExpenses] = useState<number | null>(null);
   const [activeCount, setActiveCount] = useState(0);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [testingNotification, setTestingNotification] = useState(false);
+  const [notifyError, setNotifyError] = useState('');
+  const [trying, setTrying] = useState(false);
+  const [notificationAccess, setNotificationAccess] = useState<NotificationAccess>(
+    Platform.OS === 'web' ? 'unavailable' : 'ask'
+  );
+  const [exampleDebt, setExampleDebt] = useState<Debt | null>(null);
   const [logoutVisible, setLogoutVisible] = useState(false);
 
   /** Loads settings, profile, DTI and debt count together. */
@@ -70,7 +78,10 @@ export default function Settings() {
       const profile = profileRes.profile;
       setIncome(profile.monthlyIncome);
       setExpenses(profile.monthlyExpenses);
-      setActiveCount((debtsRes.debts ?? []).filter((d) => d.status === 'active').length);
+      const activeDebts = (debtsRes.debts ?? []).filter((d) => d.status === 'active');
+      setActiveCount(activeDebts.length);
+      // The example reminder uses one of the user's own debts when they have one.
+      setExampleDebt(activeDebts[0] ?? null);
 
       const profileIncome = profile.monthlyIncome !== null ? Number(profile.monthlyIncome) : null;
       const profileExpenses = profile.monthlyExpenses !== null ? Number(profile.monthlyExpenses) : null;
@@ -95,31 +106,34 @@ export default function Settings() {
   useFocusEffect(
     useCallback(() => {
       viewProfile();
+      // Re-check on focus: the user may have changed it in the phone's Settings.
+      getNotificationAccess().then(setNotificationAccess).catch(() => {});
     }, [viewProfile])
   );
 
-  /** Sends a sample local notification (~5 seconds) for device testing. */
-  const testNotification = async () => {
-    setError('');
-    setNotice('');
-    if (Platform.OS === 'web') {
-      setError('Test notifications are only available on a phone or tablet.');
+  /**
+   * "Try On": asks for notification permission if needed, then shows an
+   * example payment reminder (~5 seconds). If notifications were turned off
+   * and the prompt can no longer be shown, opens the phone's Settings instead.
+   */
+  const tryReminder = async () => {
+    setNotifyError('');
+    if (notificationAccess === 'blocked') {
+      void Linking.openSettings();
       return;
     }
-    setTestingNotification(true);
+    setTrying(true);
     try {
-      const scheduled = await sendTestNotification();
-      if (!scheduled) {
-        setError(
-          'Notifications are not allowed. Enable them in Settings → Notifications → Expo Go, then try again.'
-        );
-      } else {
-        setNotice('Test notification sent. It appears in about 5 seconds.');
+      const shown = await sendExampleNotification(exampleDebt);
+      const access = await getNotificationAccess();
+      setNotificationAccess(access);
+      if (!shown) {
+        setNotifyError("Notifications are off. Turn them on for MyDebt in your phone's Settings.");
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send the test notification.');
+      setNotifyError(e instanceof Error ? e.message : 'Could not show the reminder.');
     } finally {
-      setTestingNotification(false);
+      setTrying(false);
     }
   };
 
@@ -150,17 +164,10 @@ export default function Settings() {
       <View style={styles.group}>
         <GroupLabel>Account</GroupLabel>
         <ListCard style={styles.listCard} pad={8}>
-          <Row onPress={() => router.push('/edit-password')}>
-            <RowIcon name="key-outline" />
+          <Row onPress={() => router.push('/edit-profile')}>
+            <RowIcon name="person-outline" />
             <View style={styles.rowText}>
-              <T style={styles.label}>Update password</T>
-            </View>
-            <Chevron />
-          </Row>
-          <Row onPress={() => router.push('/update-finances')}>
-            <RowIcon name="wallet-outline" />
-            <View style={styles.rowText}>
-              <T style={styles.label}>Update finances</T>
+              <T style={styles.label}>Update profile</T>
             </View>
             <Chevron />
           </Row>
@@ -193,17 +200,29 @@ export default function Settings() {
         </ListCard>
       </View>
 
-      <Button label="Log out" variant="danger" style={{ marginTop: 6 }} onPress={confirmLogout} />
-      {__DEV__ && (
-        <Button
-          label={testingNotification ? 'Sending…' : 'Send test'}
-          variant="outline"
-          style={{ marginTop: 10 }}
-          onPress={testNotification}
-          disabled={testingNotification}
-        />
+      {Platform.OS !== 'web' && (
+        <View style={styles.group}>
+          <GroupLabel>Notifications</GroupLabel>
+          <ListCard style={styles.listCard} pad={8}>
+            <Row>
+              <RowIcon name="notifications-outline" />
+              <View style={styles.rowText}>
+                <T style={styles.label}>Push Notification Reminder</T>
+              </View>
+              <Button
+                label="Try On"
+                variant="outline"
+                style={styles.tryButton}
+                onPress={tryReminder}
+                disabled={trying}
+              />
+            </Row>
+          </ListCard>
+          {notifyError !== '' && <T style={styles.notifyError}>{notifyError}</T>}
+        </View>
       )}
-      {notice !== '' && <T style={styles.notice}>{notice}</T>}
+
+      <Button label="Log out" variant="danger" style={{ marginTop: 6 }} onPress={confirmLogout} />
       {error !== '' && <T style={{ color: colors.rust, fontSize: 13, marginTop: 12 }}>{error}</T>}
 
       <ConfirmDialog
@@ -290,5 +309,6 @@ const styles = StyleSheet.create({
   rowText: { flex: 1 },
   label: { fontSize: 14, fontWeight: '600', color: colors.ink },
   subLabel: { fontSize: 11, color: colors.sage, marginTop: 2 },
-  notice: { fontSize: 12, color: colors.forest, lineHeight: 17, marginTop: 8 },
+  notifyError: { fontSize: 12, color: colors.rust, lineHeight: 17, marginTop: 8 },
+  tryButton: { paddingVertical: 8, paddingHorizontal: 16, minHeight: 0 },
 });
